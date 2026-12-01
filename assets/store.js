@@ -59,11 +59,17 @@ class PoemStore {
         this.lastViewed = {};           // { authorId: timestamp }
         this.postBookmarks = {};        // { postId: true }
         this.selectedPostTag = '';
+        this.fileStorageMode = false;
+        this.fileStorageError = false;
+        this.fileStorageErrorNotified = false;
+        this.localCacheError = false;
+        this.fileSyncMarkerError = false;
+        this.fileStoragePending = 0;
+        this.fileStorageQueue = Promise.resolve();
+        this.fileSavePulseTimer = null;
     }
 
-    /**
-     * Инициализирует хранилище из localStorage.
-     */
+    /** Инициализирует хранилище из файла проекта или localStorage. */
     async init() {
         this.authorSortMode = localStorage.getItem(STORAGE_KEYS.AUTHOR_SORT) || SORT_AUTHORS.NONE;
         this.selectedPostTag = localStorage.getItem(STORAGE_KEYS.POST_TAG_FILTER) || '';
@@ -79,16 +85,51 @@ class PoemStore {
         } catch { this.postBookmarks = {}; }
         const legacyBookmarksRaw = localStorage.getItem(STORAGE_KEYS.POST_BOOKMARKS);
 
-        const local = localStorage.getItem(STORAGE_KEYS.DATA);
-        if (local) {
+        const localData = this.readLocalLibrary();
+        this.fileStorageMode = await this.detectProjectFileStorage();
+
+        if (this.fileStorageMode) {
             try {
-                const parsed = JSON.parse(local);
-                this.data = parsed.data || parsed;
-                if (!this.data.authors) this.data.authors = [];
+                const response = await fetch('/api/library', { cache: 'no-store' });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const remote = await response.json();
+                try {
+                    localStorage.setItem(STORAGE_KEYS.FILE_SYNC_LINKED, '1');
+                    this.fileSyncMarkerError = false;
+                } catch (error) {
+                    this.fileSyncMarkerError = true;
+                    console.warn('Не удалось сохранить отметку связи с файлом проекта:', error);
+                }
+                const hasPendingLocalChanges = localStorage.getItem(STORAGE_KEYS.FILE_SYNC_PENDING) === '1';
+
+                if (hasPendingLocalChanges && localData) {
+                    // Восстанавливаем изменения, которые не успели сохраниться в предыдущем сеансе.
+                    this.data = localData;
+                    this.cacheLibrary();
+                    await this.queueFileSave(JSON.stringify(this.data));
+                } else if (remote.source === 'project-file') {
+                    this.data = this.normalizeLibrary(remote.data) || { authors: [] };
+                    this.cacheLibrary();
+                    localStorage.removeItem(STORAGE_KEYS.FILE_SYNC_PENDING);
+                } else if (localData) {
+                    // Первое подключение: переносим библиотеку текущего браузера в файл проекта.
+                    this.data = localData;
+                    this.cacheLibrary();
+                    await this.queueFileSave(JSON.stringify(this.data));
+                } else {
+                    this.data = this.normalizeLibrary(remote.data) || { authors: [] };
+                    this.cacheLibrary();
+                    await this.queueFileSave(JSON.stringify(this.data));
+                }
             } catch (e) {
-                console.error('Ошибка чтения localStorage:', e);
-                await this.loadDefaultJson();
+                console.error('Ошибка подключения к файлу проекта:', e);
+                this.fileStorageMode = false;
+                this.fileStorageError = true;
+                this.data = localData || { authors: [] };
+                if (!localData) await this.loadDefaultJson({ persist: false });
             }
+        } else if (localData) {
+            this.data = localData;
         } else {
             await this.loadDefaultJson();
         }
@@ -105,34 +146,218 @@ class PoemStore {
             }
         }
         if (legacyBookmarksRaw !== null) {
-            localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify({ data: this.data }));
+            this.cacheLibrary();
             localStorage.removeItem(STORAGE_KEYS.POST_BOOKMARKS);
+            if (this.fileStorageMode) {
+                await this.queueFileSave(JSON.stringify(this.data));
+            }
+        }
+        this.updateStorageStatus();
+    }
+
+    /** Возвращает нормализованный объект библиотеки или null. */
+    normalizeLibrary(value) {
+        const candidate = Array.isArray(value)
+            ? { authors: value }
+            : (value?.data && !Array.isArray(value.authors) ? value.data : value);
+        if (!candidate || !Array.isArray(candidate.authors)) return null;
+        return {
+            ...(candidate.meta && typeof candidate.meta === 'object' ? { meta: candidate.meta } : {}),
+            authors: candidate.authors
+        };
+    }
+
+    /** Читает библиотеку из прежнего браузерного хранилища. */
+    readLocalLibrary() {
+        const local = localStorage.getItem(STORAGE_KEYS.DATA);
+        if (!local) return null;
+        try {
+            return this.normalizeLibrary(JSON.parse(local));
+        } catch (e) {
+            console.error('Ошибка чтения localStorage:', e);
+            return null;
         }
     }
 
+    /** Проверяет, запущено ли приложение через локальный Node-сервер. */
+    async detectProjectFileStorage() {
+        try {
+            const response = await fetch('/api/status', { cache: 'no-store' });
+            if (!response.ok) return false;
+            const status = await response.json();
+            return status.storage === 'project-json';
+        } catch {
+            return false;
+        }
+    }
+
+    /** Обновляет резервную копию библиотеки в localStorage. */
+    cacheLibrary() {
+        try {
+            localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify({ data: this.data }));
+            this.localCacheError = false;
+            return true;
+        } catch (error) {
+            if (!this.fileStorageMode) throw error;
+            this.localCacheError = true;
+            console.warn('Не удалось обновить резервную копию в localStorage:', error);
+            this.updateStorageStatus();
+            return false;
+        }
+    }
+
+    /** Помечает браузерный кэш как ожидающий переноса в файл проекта. */
+    setFileSyncPending() {
+        try {
+            localStorage.setItem(STORAGE_KEYS.FILE_SYNC_PENDING, '1');
+            this.fileSyncMarkerError = false;
+            return true;
+        } catch (error) {
+            this.fileSyncMarkerError = true;
+            console.warn('Не удалось пометить библиотеку для переноса в файл проекта:', error);
+            this.updateStorageStatus();
+            return false;
+        }
+    }
+
+    /** Отправляет снимок библиотеки в локальный Node-сервер. */
+    queueFileSave(snapshot) {
+        this.setFileSyncPending();
+        this.fileStoragePending += 1;
+        this.updateStorageStatus();
+        this.triggerFileSavePulse();
+
+        const save = this.fileStorageQueue.catch(() => {}).then(async () => {
+            const response = await fetch('/api/library', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: JSON.parse(snapshot) })
+            });
+            if (!response.ok) {
+                const result = await response.json().catch(() => ({}));
+                throw new Error(result.error || `HTTP ${response.status}`);
+            }
+            this.fileStorageError = false;
+            this.fileStorageErrorNotified = false;
+            this.fileSyncMarkerError = false;
+            return true;
+        }).catch(error => {
+            console.error('Не удалось сохранить JSON-файл проекта:', error);
+            this.fileStorageError = true;
+            if (!this.fileStorageErrorNotified) {
+                this.fileStorageErrorNotified = true;
+                alert('Не удалось сохранить библиотеку в файл проекта. Данные в текущей вкладке не пропали. Проверьте локальный сервер и скачайте дополнительную копию через «Данные → Сохранить…».');
+            }
+            return false;
+        }).finally(() => {
+            this.fileStoragePending -= 1;
+            if (this.fileStoragePending === 0 && !this.fileStorageError) {
+                localStorage.removeItem(STORAGE_KEYS.FILE_SYNC_PENDING);
+            }
+            this.updateStorageStatus();
+            this.updateExportWarningStatus();
+        });
+
+        this.fileStorageQueue = save;
+        return save;
+    }
+
+    /** Коротко анимирует метку один раз при начале записи в файл. */
+    triggerFileSavePulse() {
+        if (this.fileStorageError) {
+            this.updateExportWarningStatus();
+            return;
+        }
+
+        this.updateExportWarningStatus();
+
+        const $icon = $('#fileSavingIndicator');
+        if ($icon.length) {
+            $icon.removeClass('d-none');
+            $icon.removeClass('file-save-pulse');
+            void $icon[0].offsetWidth;
+            $icon.addClass('file-save-pulse');
+        }
+
+        clearTimeout(this.fileSavePulseTimer);
+        this.fileSavePulseTimer = setTimeout(() => {
+            this.fileSavePulseTimer = null;
+            $icon.removeClass('file-save-pulse').addClass('d-none');
+        }, 520);
+    }
+
+    /** Обновляет подсказку о текущем месте хранения. */
+    updateStorageStatus() {
+        const status = document.getElementById('libraryStorageStatus');
+        if (!status) return;
+        const setupHelp = document.getElementById('serverSetupHelpItem');
+        if (setupHelp) setupHelp.classList.toggle('d-none', this.fileStorageMode);
+
+        let message;
+        let tone;
+
+        if (this.fileStorageError) {
+            message = this.fileStorageMode
+                ? (this.localCacheError
+                    ? 'Не удалось записать файл; скачайте копию из этой вкладки.'
+                    : 'Ошибка записи файла; резервная копия осталась в браузере.')
+                : 'Файл проекта недоступен; сейчас используется браузерное хранилище.';
+            tone = 'danger';
+        } else if (this.fileStoragePending > 0) {
+            message = 'Сохранение библиотеки в файл проекта…';
+            tone = 'warning';
+        } else if (this.localCacheError || this.fileSyncMarkerError) {
+            message = this.fileStorageMode
+                ? 'Файл проекта доступен, но браузерная копия не обновилась.'
+                : 'Изменения пока только в браузере; скачайте резервную копию.';
+            tone = this.fileStorageMode ? 'warning' : 'danger';
+        } else {
+            const hasPendingLocalChanges = localStorage.getItem(STORAGE_KEYS.FILE_SYNC_PENDING) === '1';
+            if (this.fileStorageMode) {
+                message = 'Библиотека хранится в JSON-файле проекта.';
+                tone = 'success';
+            } else if (hasPendingLocalChanges) {
+                message = 'Изменения пока в браузере; ожидают переноса в файл проекта.';
+                tone = 'warning';
+            } else {
+                message = 'Библиотека хранится только в этом браузере.';
+                tone = 'warning';
+            }
+        }
+
+        status.textContent = message;
+        status.classList.remove('storage-status-success', 'storage-status-warning', 'storage-status-danger');
+        status.classList.add(`storage-status-${tone}`);
+    }
+
     /**
-     * Загружает данные по умолчанию из data.json.
+     * Загружает файл библиотеки как начальные данные в запасном режиме.
      *
-     * Файла data.json в проекте нет — он необязателен, и его отсутствие
-     * это норма (в репозиторий бэкапы не попадают). Проверяем статус
-     * ответа явно: иначе при 404 попытались бы разобрать HTML-страницу
-     * ошибки как JSON. Ошибка ответа — ожидаемый путь, а не сбой,
-     * поэтому в консоль не пишем.
+     * Пробует основной JSON-файл и затем необязательный data.json.
+     * В запасном режиме статический сервер может отдать эти файлы только
+     * для чтения; изменения всё равно сохраняются в localStorage.
      *
      * @returns {Promise<void>}
      */
-    async loadDefaultJson() {
-        try {
-            const res = await fetch('data.json');
-            if (!res.ok) {
-                this.data = { authors: [] };
+    async loadDefaultJson({ persist = true } = {}) {
+        for (const fileName of ['poetic_shelf_data.json', 'data.json']) {
+            try {
+                const response = await fetch(fileName, { cache: 'no-store' });
+                if (!response.ok) continue;
+                const library = this.normalizeLibrary(await response.json());
+                if (!library) continue;
+
+                this.data = library;
+                if (fileName === 'poetic_shelf_data.json') {
+                    localStorage.setItem(STORAGE_KEYS.FILE_SYNC_LINKED, '1');
+                }
+                if (persist) this.saveData();
                 return;
+            } catch {
+                // Продолжаем со следующим допустимым источником.
             }
-            this.data = await res.json();
-            this.saveData();
-        } catch {
-            this.data = { authors: [] };
         }
+        this.data = { authors: [] };
     }
 
 
@@ -140,7 +365,7 @@ class PoemStore {
        2. Работа с хранилищем и Настройками / Storage & Settings
        ========================================================================== */
 
-    /** Сохраняет данные авторов в localStorage. */
+    /** Сохраняет библиотеку в резервное хранилище браузера и, при наличии, в файл проекта. */
     saveData() {
         const postsCount = (this.data.authors || []).reduce((sum, a) => sum + (a.posts?.length || 0), 0);
 
@@ -157,7 +382,15 @@ class PoemStore {
         this.data.meta.authorsCount = (this.data.authors || []).length;
         this.data.meta.postsCount = postsCount;
 
-        localStorage.setItem(STORAGE_KEYS.DATA, JSON.stringify({ data: this.data }));
+        this.cacheLibrary();
+        if (this.fileStorageMode) {
+            this.queueFileSave(JSON.stringify(this.data));
+        } else if (localStorage.getItem(STORAGE_KEYS.FILE_SYNC_LINKED) === '1') {
+            // Если пользователь переключился на запасной режим, не теряем эти изменения
+            // при следующем запуске Node-сервера.
+            this.setFileSyncPending();
+            this.updateStorageStatus();
+        }
         this.markAsChanged();
         this.updateExportWarningStatus();
     }
@@ -209,22 +442,42 @@ class PoemStore {
         return parseInt(localStorage.getItem(STORAGE_KEYS.UNSAVED_COUNT) || '0', 10) || 0;
     }
 
-    /** Обновляет бейдж несохранённых изменений в шапке. */
+    /** Показывает риск несохранения и напоминание о резервном экспорте. */
     updateExportWarningStatus() {
-        const $dataBtn = $('#dataActionsDropdown');
         const count = this.getUnsavedChangesCount();
+        const $dataButton = $('#dataActionsDropdown');
+        const $saveBadge = $('#unsavedChangesBadge');
+        let $dataBadge = $dataButton.find('.unsaved-badge');
 
-        if (count > 0) {
-            const badgeText = count > 99 ? '99+' : count;
-            let $badge = $dataBtn.find('.unsaved-badge');
-            if (!$badge.length) {
-                $badge = $('<span class="unsaved-badge badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"></span>');
-                $dataBtn.append($badge);
-            }
-            $badge.text(badgeText).attr('title', `Несохранённых изменений: ${count}`);
-        } else {
-            $dataBtn.find('.unsaved-badge').remove();
+        if (count <= 0) {
+            $dataBadge.remove();
+            $saveBadge.addClass('d-none').removeAttr('title').text('');
+            return;
         }
+
+        let badgeTitle = `Изменений с последнего экспорта: ${count}.`;
+        if (this.fileStorageMode && this.fileStorageError) {
+            badgeTitle += ' Не удалось сохранить файл проекта; скачайте резервную копию.';
+        } else if (!this.fileStorageMode) {
+            badgeTitle += ' Библиотека хранится только в этом браузере.';
+        } else {
+            badgeTitle += ' Библиотека автоматически сохраняется в файл проекта.';
+        }
+
+        if (this.fileStorageMode) {
+            $dataBadge.remove();
+            $saveBadge.removeClass('d-none')
+                .text(count > 99 ? '99+' : String(count))
+                .attr('title', badgeTitle);
+            return;
+        }
+
+        $saveBadge.addClass('d-none').removeAttr('title').text('');
+        if (!$dataBadge.length) {
+            $dataBadge = $('<span class="unsaved-badge badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"></span>');
+            $dataButton.append($dataBadge);
+        }
+        $dataBadge.text(count > 99 ? '99+' : String(count)).attr('title', badgeTitle);
     }
 
 

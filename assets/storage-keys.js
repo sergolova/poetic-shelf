@@ -20,6 +20,12 @@ const STORAGE_KEYS = {
     /** Основные данные библиотеки (авторы + произведения). */
     DATA: 'poetic_shelf_data',
 
+    /** Флаг несохранённых изменений в файле проекта. */
+    FILE_SYNC_PENDING: 'poetic_shelf_file_sync_pending',
+
+    /** Браузер ранее подключался к JSON-файлу проекта. */
+    FILE_SYNC_LINKED: 'poetic_shelf_file_sync_linked',
+
     /** Тема оформления: значения THEME.DARK / THEME.LIGHT. */
     THEME: 'appTheme',
 

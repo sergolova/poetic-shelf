@@ -337,6 +337,45 @@ body.is-resizing {
     font-size: 0.6em;
 }
 
+.file-saving-indicator {
+    position: absolute;
+    top: -0.35rem;
+    right: -0.35rem;
+    z-index: 1;
+    background: var(--bg-main);
+    border-radius: 50%;
+}
+
+.file-save-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: file-save-heartbeat 520ms ease-out both;
+}
+
+@keyframes file-save-heartbeat {
+    0%   { opacity: 0.55; transform: scale(0.9); }
+    35%  { opacity: 1; transform: scale(1.25); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .file-save-pulse {
+        animation: none;
+    }
+}
+
+.storage-status-success {
+    color: #157347 !important;
+}
+
+.storage-status-warning {
+    color: #805400 !important;
+}
+
+.storage-status-danger {
+    color: #b02a37 !important;
+}
+
 
 /* ==========================================================================
    7. Кнопки / Buttons

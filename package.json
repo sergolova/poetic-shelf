@@ -1,9 +1,10 @@
 {
   "name": "poetic-shelf",
   "version": "1.0.0",
-  "description": "Поэтическая Полка — SPA для хранения и чтения поэзии (без бэкенда, данные в localStorage)",
+  "description": "Поэтическая Полка — локальное SPA для хранения и чтения поэзии",
   "private": true,
   "scripts": {
+    "start": "node server.js --open",
     "test": "node --test"
   },
   "keywords": [

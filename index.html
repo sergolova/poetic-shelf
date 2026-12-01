@@ -76,18 +76,27 @@
             </button>
             <!-- Выпадающее меню: Данные / Действия -->
             <div class="dropdown">
-                <button class="btn btn-vintage-outline btn-sm dropdown-toggle d-flex align-items-center gap-1" type="button" id="dataActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                <button class="btn btn-vintage-outline btn-sm dropdown-toggle d-flex align-items-center gap-1 position-relative" type="button" id="dataActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
                     <span class="monochrome-emoji">⚙️</span>&nbsp;Данные
+                    <svg id="fileSavingIndicator" class="file-saving-indicator d-none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" title="Сохранение в файл проекта">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
+                        <path d="M17 21v-8H7v8"></path>
+                        <path d="M7 3v5h8"></path>
+                    </svg>
                 </button>
                 <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="dataActionsDropdown" style="font-size: 0.85rem;">
+                    <li><span class="dropdown-item-text small storage-status-warning" id="libraryStorageStatus" role="status" aria-live="polite">Проверка хранилища…</span></li>
+                    <li id="serverSetupHelpItem" class="d-none"><a class="dropdown-item small text-wrap py-1" href="#serverSetupModal" data-bs-toggle="modal" aria-controls="serverSetupModal">Как хранить библиотеку в файле проекта</a></li>
+                    <li><hr class="dropdown-divider my-1"></li>
                     <li>
                         <button class="dropdown-item d-flex align-items-center gap-2 py-2" type="button" id="exportBtn">
-                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                                <polyline points="7 10 12 15 17 10"></polyline>
-                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            <svg id="exportIcon" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
+                                <path d="M17 21v-8H7v8"></path>
+                                <path d="M7 3v5h8"></path>
                             </svg>
                             <span>Сохранить...</span>
+                            <span id="unsavedChangesBadge" class="unsaved-badge badge rounded-pill bg-danger ms-auto d-none" role="status" aria-live="polite"></span>
                         </button>
                     </li>
                     <li>
@@ -507,6 +516,40 @@
             <div class="modal-footer border-top py-2 px-4">
                 <button type="button" class="btn btn-vintage-outline btn-sm" data-bs-dismiss="modal">Отмена</button>
                 <button type="button" class="btn btn-accent btn-sm rounded-pill px-4" id="confirmLibraryTransferBtn">Сохранить файл</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно: Инструкция по запуску локального сервера -->
+<div class="modal fade" id="serverSetupModal" tabindex="-1" aria-labelledby="serverSetupModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title font-display fw-bold mb-0" id="serverSetupModalLabel">Хранение библиотеки в файле проекта</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body p-4">
+                <p>При запуске локального сервера библиотека автоматически сохраняется в <code>poetic_shelf_data.json</code> в папке проекта. Нужен установленный <a href="https://nodejs.org/" target="_blank" rel="noopener noreferrer">Node.js 18 или новее</a>; устанавливать npm-пакеты для запуска не нужно.</p>
+
+                <h6 class="fw-bold mt-4">Windows</h6>
+                <ol class="mb-3">
+                    <li>Откройте папку проекта.</li>
+                    <li>Дважды щёлкните <code>start.bat</code>. Либо откройте PowerShell в этой папке и выполните <code>npm start</code>.</li>
+                    <li>Оставьте окно сервера открытым. Если браузер не открылся автоматически, перейдите на <a href="http://localhost:3000">http://localhost:3000</a>.</li>
+                </ol>
+
+                <h6 class="fw-bold mt-4">Linux</h6>
+                <ol class="mb-3">
+                    <li>Откройте терминал в папке проекта.</li>
+                    <li>Выполните <code>npm start</code>.</li>
+                    <li>Оставьте терминал открытым. Если браузер не открылся автоматически, перейдите на <a href="http://localhost:3000">http://localhost:3000</a>.</li>
+                </ol>
+
+                <p class="small text-muted mb-0">В обеих системах остановить сервер можно сочетанием <kbd>Ctrl</kbd> + <kbd>C</kbd>. Если порт 3000 занят, запустите на другом: в Linux — <code>PORT=3001 npm start</code>; в PowerShell — <code>$env:PORT=3001; npm start</code>.</p>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-accent btn-sm rounded-pill px-4" data-bs-dismiss="modal">Понятно</button>
             </div>
         </div>
     </div>

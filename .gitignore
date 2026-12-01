@@ -8,6 +8,7 @@
 # Данные библиотеки: бэкапы и экспортированные книги
 poetic_shelf_backup_*
 poetic_shelf*.json
+poetic_shelf*.json.*.tmp
 *.epub
 
 # Логи MCP-сервера (могут содержать текст стихотворений)

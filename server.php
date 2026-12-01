@@ -56,6 +56,14 @@ function describeArgs(array $args): string {
 }
 
 function getLatestBackupFile(string $dir): ?string {
+    $mainFile = $dir . '/poetic_shelf_data.json';
+    if (is_file($mainFile)) {
+        $mainData = json_decode((string) @file_get_contents($mainFile), true);
+        if (is_array($mainData) && isset($mainData['authors']) && is_array($mainData['authors'])) {
+            return $mainFile;
+        }
+    }
+
     $files = glob($dir . '/poetic_shelf_backup_*.json');
     if (empty($files)) return null;
     usort($files, function($a, $b) {
@@ -109,14 +117,41 @@ function saveData(string $dir, array $data): bool {
     // Формируем имя файла с текущей датой
     $dateStr = date('Y-m-d');
     $fileName = $dir . "/poetic_shelf_backup_{$dateStr}.json";
-
-    $success = file_put_contents($fileName, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE)) !== false;
-    if ($success) {
-        logMessage($dir, "saveData: Успешно сохранены данные в файл: " . basename($fileName) . " (Авторов: {$data['meta']['authorsCount']}, Произведений: $postsCount)");
-    } else {
-        logMessage($dir, "saveData: ОШИБКА сохранения в файл: " . basename($fileName));
+    $mainFile = $dir . '/poetic_shelf_data.json';
+    $json = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+    if ($json === false) {
+        logMessage($dir, 'saveData: ОШИБКА кодирования библиотеки в JSON');
+        return false;
     }
-    return $success;
+
+    // Сначала обновляем основной файл, который читает веб-приложение.
+    $mainSuccess = writeJsonAtomically($mainFile, $json);
+    if (!$mainSuccess) {
+        logMessage($dir, 'saveData: ОШИБКА сохранения основного файла: ' . basename($mainFile));
+        return false;
+    }
+
+    // Оставляем привычный датированный бэкап для совместимости и истории.
+    $backupSuccess = writeJsonAtomically($fileName, $json);
+    if ($backupSuccess) {
+        logMessage($dir, "saveData: Данные сохранены (Авторов: {$data['meta']['authorsCount']}, Произведений: $postsCount); обновлён бэкап: " . basename($fileName));
+    } else {
+        logMessage($dir, 'saveData: Основной файл сохранён, но не удалось обновить бэкап: ' . basename($fileName));
+    }
+    return true;
+}
+
+/** Безопасно заменяет JSON-файл через временный файл в том же каталоге. */
+function writeJsonAtomically(string $fileName, string $contents): bool {
+    try {
+        $temporaryFile = $fileName . '.' . bin2hex(random_bytes(6)) . '.tmp';
+        if (file_put_contents($temporaryFile, $contents, LOCK_EX) === false) return false;
+        if (rename($temporaryFile, $fileName)) return true;
+        @unlink($temporaryFile);
+    } catch (Throwable $e) {
+        if (isset($temporaryFile) && is_file($temporaryFile)) @unlink($temporaryFile);
+    }
+    return false;
 }
 
 function sendResponse($id, array $result): void {

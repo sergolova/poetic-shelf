@@ -51,6 +51,18 @@
     color: var(--text-muted) !important;
 }
 
+[data-theme="dark"] .storage-status-success {
+    color: #75d39a !important;
+}
+
+[data-theme="dark"] .storage-status-warning {
+    color: #f2c66d !important;
+}
+
+[data-theme="dark"] .storage-status-danger {
+    color: #ff8792 !important;
+}
+
 [data-theme="dark"] .bookmark-border {
     color: #e5a051 !important;
 }
