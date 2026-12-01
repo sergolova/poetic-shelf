@@ -711,7 +711,7 @@ class PoemStore {
 <head>
   <title>${escapeHtml(post.title)}</title>
   <style>
-    body { font-family: serif; margin: 5%; line-height: 1.4; }
+    body { font-family: serif; margin: 5% 2%; padding: 0; line-height: 1.4; }
     h2 { text-align: center; }
     .note, .p_year { font-size: 0.85em; color: #666; font-style: italic; }
     .note { white-space: pre-wrap; }
