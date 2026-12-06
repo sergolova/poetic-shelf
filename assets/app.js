@@ -106,7 +106,7 @@ class PoemApp {
         let searchQuery = $('#searchInput').val();
         searchQuery = convertEngToRus(searchQuery);
 
-        if (this.store.selectedPostTag && !this.store.getPostTagCounts().some(([tag]) => tag.toLocaleLowerCase() === this.store.selectedPostTag.toLocaleLowerCase())) {
+        if (this.store.selectedPostTag !== POST_TAG_FILTER_WITHOUT_TAGS && this.store.selectedPostTag && !this.store.getPostTagCounts().some(([tag]) => tag.toLocaleLowerCase() === this.store.selectedPostTag.toLocaleLowerCase())) {
             this.store.selectedPostTag = '';
             this.store.saveSettings();
         }
@@ -130,7 +130,7 @@ class PoemApp {
 
         if (this.store.selectedPostId && this.store.selectedPostTag) {
             const selectedPost = (this.store.data.authors || []).flatMap(a => a.posts || []).find(p => p.id === this.store.selectedPostId);
-            if (!selectedPost || !this.store.getPostTags(selectedPost).some(tag => tag.toLocaleLowerCase() === this.store.selectedPostTag.toLocaleLowerCase())) {
+            if (!selectedPost || !this.store.matchesSelectedPostTag(selectedPost)) {
                 this.store.selectedPostId = null;
             }
         }
@@ -142,7 +142,7 @@ class PoemApp {
 
             for (const author of authors) {
                 if (author.posts?.length > 0) {
-                    const found = author.posts.find(post => isPostMatch(post, q) && (!this.store.selectedPostTag || this.store.getPostTags(post).some(tag => tag.toLocaleLowerCase() === this.store.selectedPostTag.toLocaleLowerCase())));
+                    const found = author.posts.find(post => isPostMatch(post, q) && this.store.matchesSelectedPostTag(post));
                     if (found) {
                         firstFoundPostId = found.id;
                         this.store.selectedAuthorId = author.id;

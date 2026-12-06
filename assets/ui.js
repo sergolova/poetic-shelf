@@ -197,7 +197,10 @@ class PoemUI {
             if (q) {
                 this.$authorsList.html('<div class="p-3 text-muted small">Авторы не найдены&nbsp;&nbsp;&nbsp;<a class="view-all" href="#">Сбросить поиск</a></div>');
             } else if (app.store.selectedPostTag) {
-                this.$authorsList.html(`<div class="p-3 text-muted small">По тегу #${escapeHtml(app.store.selectedPostTag)} произведений не найдено. <button type="button" class="btn btn-link btn-sm p-0 clear-post-tag-filter">Сбросить фильтр</button></div>`);
+                const filterDescription = app.store.selectedPostTag === POST_TAG_FILTER_WITHOUT_TAGS
+                    ? 'Без тегов'
+                    : `по тегу #${escapeHtml(app.store.selectedPostTag)}`;
+                this.$authorsList.html(`<div class="p-3 text-muted small">По фильтру «${filterDescription}» произведений не найдено. <button type="button" class="btn btn-link btn-sm p-0 clear-post-tag-filter">Сбросить фильтр</button></div>`);
             } else {
                 this.$authorsList.html(`
                     <div class="p-3 small">
@@ -215,8 +218,7 @@ class PoemUI {
 
             let authorPosts = author.posts || [];
             if (app.store.selectedPostTag) {
-                const selectedTag = app.store.selectedPostTag.toLocaleLowerCase();
-                authorPosts = authorPosts.filter(p => app.store.getPostTags(p).some(tag => tag.toLocaleLowerCase() === selectedTag));
+                authorPosts = authorPosts.filter(p => app.store.matchesSelectedPostTag(p));
             }
             if (q && authorPosts.length > 0) {
                 authorPosts = authorPosts.filter(p => isPostMatch(p, q));
@@ -311,8 +313,7 @@ class PoemUI {
             posts = posts.filter(p => isPostMatch(p, q));
         }
         if (app.store.selectedPostTag) {
-            const selectedTag = app.store.selectedPostTag.toLocaleLowerCase();
-            posts = posts.filter(p => app.store.getPostTags(p).some(tag => tag.toLocaleLowerCase() === selectedTag));
+            posts = posts.filter(p => app.store.matchesSelectedPostTag(p));
         }
 
         const displayPosts = selectedPostId
@@ -325,7 +326,7 @@ class PoemUI {
         const postsHtml = !emptyHtml
             ? displayPosts.map(p => this.createPoemCardHtml(p, author, q)).join('')
             : `<div class="alert alert-light text-center border py-4 text-muted">
-          ${app.store.selectedPostTag ? `У этого автора нет произведений с тегом #${escapeHtml(app.store.selectedPostTag)}.` : searchQuery ? 'В произведениях этого автора совпадений не найдено. <a class="view-all" href="#">Смотреть все</a>' : 'У этого автора пока нет сохранённых произведений'}
+          ${app.store.selectedPostTag ? (app.store.selectedPostTag === POST_TAG_FILTER_WITHOUT_TAGS ? 'У этого автора нет произведений без тегов.' : `У этого автора нет произведений с тегом #${escapeHtml(app.store.selectedPostTag)}.`) : searchQuery ? 'В произведениях этого автора совпадений не найдено. <a class="view-all" href="#">Смотреть все</a>' : 'У этого автора пока нет сохранённых произведений'}
          </div>`;
 
         const hideYears = !author.birthYear && !author.deathYear;
@@ -569,9 +570,13 @@ class PoemUI {
         const $filter = $('#postTagFilter');
         if (!$filter.length) return;
         const selected = app.store.selectedPostTag;
-        const options = ['<option value="">Все теги</option>', ...app.store.getPostTagCounts().map(([tag, count]) =>
-            `<option value="${escapeHtml(tag)}">#${escapeHtml(tag)} (${count})</option>`
-        )];
+        const options = [
+            '<option value="">Не учитывать теги</option>',
+            `<option value="${POST_TAG_FILTER_WITHOUT_TAGS}">Без тегов (${app.store.getUntaggedPostCount()})</option>`,
+            ...app.store.getPostTagCounts().map(([tag, count]) =>
+                `<option value="${escapeHtml(tag)}">#${escapeHtml(tag)} (${count})</option>`
+            )
+        ];
         $filter.html(options.join('')).val(selected);
         if ($filter.val() !== selected) {
             app.store.selectedPostTag = '';

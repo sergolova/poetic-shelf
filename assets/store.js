@@ -9,6 +9,9 @@
  * ==========================================================================
  */
 
+/** Зарезервированное значение фильтра для произведений без тегов. */
+const POST_TAG_FILTER_WITHOUT_TAGS = '__without_tags__';
+
 /* ==========================================================================
    Хелперы поиска по данным модели
    (используются PoemStore.getAuthors, PoemUI.renderAuthorsList,
@@ -528,6 +531,21 @@ class PoemStore {
         return [...counts.entries()].sort(([a], [b]) => a.localeCompare(b, 'ru'));
     }
 
+    /** Возвращает число произведений без тегов. */
+    getUntaggedPostCount() {
+        return (this.data.authors || []).reduce((count, author) =>
+            count + (author.posts || []).filter(post => this.getPostTags(post).length === 0).length, 0);
+    }
+
+    /** Проверяет, соответствует ли произведение выбранному фильтру тегов. */
+    matchesSelectedPostTag(post) {
+        if (!this.selectedPostTag) return true;
+        const tags = this.getPostTags(post);
+        if (this.selectedPostTag === POST_TAG_FILTER_WITHOUT_TAGS) return tags.length === 0;
+        const selectedTag = this.selectedPostTag.toLocaleLowerCase();
+        return tags.some(tag => tag.toLocaleLowerCase() === selectedTag);
+    }
+
     /** @param {Object} post @returns {string[]} */
     getPostTags(post) {
         return Array.isArray(post?.tags) ? post.tags.filter(tag => typeof tag === 'string' && tag.trim()) : [];
@@ -568,10 +586,8 @@ class PoemStore {
             : [...this.data.authors];
 
         if (this.selectedPostTag) {
-            const tag = this.selectedPostTag.toLocaleLowerCase();
             authors = authors.filter(author => (author.posts || []).some(post => {
-                const matchesTag = this.getPostTags(post).some(value => value.toLocaleLowerCase() === tag);
-                return matchesTag && (!searchQuery.trim() || isPostMatch(post, searchQuery.toLowerCase().trim()) || isAuthorMatch(author, searchQuery.toLowerCase().trim()));
+                return this.matchesSelectedPostTag(post) && (!searchQuery.trim() || isPostMatch(post, searchQuery.toLowerCase().trim()) || isAuthorMatch(author, searchQuery.toLowerCase().trim()));
             }));
         }
 
