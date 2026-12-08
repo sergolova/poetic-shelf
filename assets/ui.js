@@ -183,9 +183,11 @@ class PoemUI {
         this.updatePostTagFilter();
         this.$authorsList.empty();
         this.$authorsCount.text(authors.length);
+        $('#authorsCountWord').text(this.getAuthorWord(authors.length));
 
         const totalPosts = authors.reduce((sum, a) => sum + (a.posts?.length || 0), 0);
         $('#postsCount').text(totalPosts);
+        $('#postsCountWord').text(this.getPostWord(totalPosts));
 
         const q = searchQuery.toLowerCase().trim();
         const $sidebar = $('.authors-sidebar, .search-input-wrapper');
@@ -316,6 +318,32 @@ class PoemUI {
             posts = posts.filter(p => app.store.matchesSelectedPostTag(p));
         }
 
+        let searchPositions = 0;
+        let searchCards = 0;
+        if (q) {
+            const countOccurrences = (value) => {
+                const text = String(value || '').toLocaleLowerCase();
+                let count = 0;
+                let index = 0;
+                while ((index = text.indexOf(q, index)) !== -1) {
+                    count++;
+                    index += q.length;
+                }
+                return count;
+            };
+            const authorMatches = countOccurrences(`${author.lastName || ''} ${author.firstName || ''} ${author.surName || ''}`);
+            searchPositions += authorMatches;
+            if (authorMatches) searchCards++;
+
+            for (const post of posts) {
+                const poemMatches = countOccurrences(post.title) + countOccurrences(post.contentHtml || post.content);
+                const noteMatches = countOccurrences(post.note);
+                searchPositions += poemMatches + noteMatches;
+                if (poemMatches) searchCards++;
+                if (noteMatches) searchCards++;
+            }
+        }
+
         const displayPosts = selectedPostId
             ? posts.filter(p => p.id === selectedPostId)
             : posts;
@@ -372,12 +400,12 @@ class PoemUI {
               <div class="hero-author-meta d-flex align-items-center gap-2 text-muted">
                 <span ${hideYears ? 'style="display:none"' : ''}><span class="trans">📅</span> ${author.birthYear || '?'} — ${author.deathYear || 'наст. вр.'} ${ageString}&nbsp;&nbsp;•</span>
                 <span class="trans">📖</span>
-                <a class="view-all" href="#">${author.posts?.length || 0} произведений</a>
+                <a class="view-all" href="#">${author.posts?.length || 0} ${this.getPostWord(author.posts?.length || 0)}</a>
                 <span class="poem-nav-inline" role="navigation" aria-label="Переход между стихотворениями">
-                  <button class="poem-nav-arrow poem-nav-prev" type="button" title="Предыдущее стихотворение (←)" aria-label="Предыдущее стихотворение"> &lt;&lt; </button>
-                  <button class="poem-nav-arrow poem-nav-next" type="button" title="Следующее стихотворение (→)" aria-label="Следующее стихотворение"> &gt;&gt; </button>
+                  <button class="poem-nav-arrow poem-nav-prev" type="button" title="Предыдущее стихотворение (←)" aria-label="Предыдущее стихотворение" ${allPostsCount <= 1 ? 'disabled' : ''}> &lt;&lt; </button>
+                  <button class="poem-nav-arrow poem-nav-next" type="button" title="Следующее стихотворение (→)" aria-label="Следующее стихотворение" ${allPostsCount <= 1 ? 'disabled' : ''}> &gt;&gt; </button>
                 </span>
-                <span>${q ? `(найдено: ${posts.length})` : ''}</span>
+                <span>${q ? `(найдено ${searchPositions} в ${searchCards})` : ''}</span>
               </div>
             </div>
           </div>
@@ -870,6 +898,17 @@ class PoemUI {
         if (last === 1) return 'произведение';
         if (last >= 2 && last <= 4) return 'произведения';
         return 'произведений';
+    }
+
+    /** Склоняет слово «автор» по количеству. @param {number} n @returns {string} */
+    getAuthorWord(n) {
+        const abs = Math.abs(Number(n) || 0);
+        const mod = abs % 100;
+        const last = abs % 10;
+        if (mod >= 11 && mod <= 14) return 'авторов';
+        if (last === 1) return 'автор';
+        if (last >= 2 && last <= 4) return 'автора';
+        return 'авторов';
     }
 
     /**

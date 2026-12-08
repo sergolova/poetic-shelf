@@ -541,6 +541,7 @@ body.fullscreen-mode .main-content {
     text-transform: uppercase;
     letter-spacing: 0.5px;
     color: var(--text-muted);
+    text-wrap: nowrap;
 }
 
 .bg-accent {

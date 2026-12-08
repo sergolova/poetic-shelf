@@ -335,10 +335,14 @@ class PoemApp {
         // На краях списка кнопку глушим, а не оставляем кликабельной вхолостую:
         // видно, где конец, и не гадать, почему ничего не происходит.
         const currentIndex = this.getCurrentPostIndex();
+        const postsCount = this.getAuthorPosts().length;
 
         if (currentIndex !== null) {
             $navPrev.prop('disabled', currentIndex <= 0);
-            $navNext.prop('disabled', currentIndex >= this.getAuthorPosts().length - 1);
+            $navNext.prop('disabled', currentIndex >= postsCount - 1);
+        } else if (postsCount <= 1) {
+            $navPrev.prop('disabled', true);
+            $navNext.prop('disabled', true);
         }
     }
 
@@ -886,6 +890,12 @@ class PoemApp {
         window.addEventListener('resize', () => this.updateSidebarHeight());
 
         $(document).on('keydown', (e) => {
+            if ((e.key === 'Escape' || e.keyCode === 27) && $('.post-tag-form:not(.d-none)').length) {
+                e.preventDefault();
+                $('.post-tag-form').addClass('d-none');
+                return;
+            }
+
             // Горячие клавиши — только «голая» клавиша, без модификаторов.
             // Иначе мы перехватываем системные сочетания: Ctrl+R — перезагрузка
             // страницы, Alt+←/→ — история браузера, Ctrl+F — поиск. Набирать
@@ -1119,6 +1129,7 @@ class PoemApp {
             }
             this.store.selectedPostId = postId || null;
             this.refresh(false);
+            this.ui.scrollToPost(authorId, postId);
         });
 
         $(document).on('change', 'input[name="authorSort"]', (e) => {
@@ -1480,8 +1491,15 @@ class PoemApp {
         $(document).on('click', '.post-tag-add', (e) => {
             e.stopPropagation();
             const $control = $(e.currentTarget).closest('.post-tags-control');
+            $('.post-tag-form').not($control.find('.post-tag-form')).addClass('d-none');
             $control.find('.post-tag-form').toggleClass('d-none');
             $control.find('.post-tag-input').trigger('focus');
+        });
+
+        $(document).on('click', (e) => {
+            const $target = $(e.target);
+            if ($target.closest('.post-tag-form, .post-tag-add').length) return;
+            $('.post-tag-form').addClass('d-none');
         });
 
         $(document).on('click', '.post-tag-remove', (e) => {
