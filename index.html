@@ -71,9 +71,17 @@
                 <input type="radio" class="btn-check" name="columns" id="col4" value="4">
                 <label class="btn btn-vintage-outline" for="col4" title="В четыре колонки">4</label>
             </div>
-            <button class="btn btn-vintage-outline btn-sm" id="randBtn" title="Случайное стихотворение (R)">
-                <span class="monochrome-emoji">🎲</span>&nbsp;Случайное
-            </button>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Случайный выбор">
+                <button class="btn btn-vintage-outline" id="randBtn" title="Случайное стихотворение (R)">
+                    <span class="monochrome-emoji">🎲</span>&nbsp;Случайное
+                </button>
+                <button class="btn btn-vintage-outline dropdown-toggle dropdown-toggle-split" type="button" id="randomModesDropdown" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Другие случайные режимы">
+                    <span class="visually-hidden">Открыть случайные режимы</span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="randomModesDropdown">
+                    <li><button class="dropdown-item" type="button" id="oneLineQuizBtn">Стихи сами себя не вспомнят</button></li>
+                </ul>
+            </div>
             <!-- Выпадающее меню: Данные / Действия -->
             <div class="dropdown">
                 <button class="btn btn-vintage-outline btn-sm dropdown-toggle d-flex align-items-center gap-1 position-relative" type="button" id="dataActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
@@ -240,6 +248,26 @@
             </div>
         </main>
 
+    </div>
+</div>
+
+<!-- Режим проверки знания строк -->
+<div class="modal fade" id="oneLineQuizModal" tabindex="-1" aria-labelledby="oneLineQuizModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title font-display fw-bold mb-0" id="oneLineQuizModalLabel">Стихи сами себя не вспомнят</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
+            </div>
+            <div class="modal-body text-start">
+                <div class="one-line-quiz-author mb-3" id="oneLineQuizAuthor"></div>
+                <div class="one-line-quiz-excerpt" id="oneLineQuizExcerpt" aria-label="Фрагмент произведения"></div>
+            </div>
+            <div class="modal-footer justify-content-start gap-3">
+                <a class="view-all" href="#" id="oneLineQuizOpenPost">Перейти</a>
+                <button class="btn btn-vintage-outline" type="button" id="oneLineQuizNextBtn">Далее</button>
+            </div>
+        </div>
     </div>
 </div>
 

@@ -450,6 +450,82 @@ class PoemApp {
         return true;
     }
 
+    /** Возвращает строки произведения с сохранением разрывов строк и строф. */
+    getQuizPoemStanzas(post) {
+        const source = post.contentHtml || post.content || '';
+        const container = document.createElement('div');
+        container.innerHTML = source;
+        container.querySelectorAll('br').forEach(br => br.replaceWith('\n'));
+        container.querySelectorAll('p, div, li, blockquote').forEach(block => block.append(document.createTextNode('\n')));
+        const text = (post.contentHtml ? container.textContent : source)
+            .replace(/\r\n?/g, '\n')
+            .replace(/\u00a0/g, ' ');
+
+        return text.split(/\n\s*\n+/)
+            .map(stanza => stanza.split('\n').map(line => line.trim()).filter(Boolean))
+            .filter(stanza => stanza.length > 0);
+    }
+
+    /** Выбирает строфу или короткий фрагмент вокруг случайной строки. */
+    getQuizExcerpt(stanzas) {
+        const randomIndex = length => Math.floor(Math.random() * length);
+        const stanzaCandidates = stanzas.filter(stanza => stanza.length >= 4);
+
+        if (stanzaCandidates.length) {
+            const stanza = stanzaCandidates[randomIndex(stanzaCandidates.length)];
+            if (stanza.length <= 5) return stanza;
+            const excerptLength = Math.random() < 0.5 ? 4 : 5;
+            const start = randomIndex(stanza.length - excerptLength + 1);
+            return stanza.slice(start, start + excerptLength);
+        }
+
+        const lines = stanzas.flat();
+        if (lines.length >= 5) {
+            const center = 2 + randomIndex(lines.length - 4);
+            return lines.slice(center - 2, center + 3);
+        }
+        return lines;
+    }
+
+    /** Открывает случайный фрагмент для проверки знания произведений. */
+    showOneLineQuiz() {
+        const entries = (this.store.data.authors || []).flatMap(author =>
+            (author.posts || []).map(post => ({author, post, stanzas: this.getQuizPoemStanzas(post)}))
+                .filter(entry => entry.stanzas.some(stanza => stanza.length > 0))
+        );
+        if (!entries.length) {
+            alert('В каталоге нет произведений с текстом.');
+            return;
+        }
+
+        const availableEntries = entries.length > 1
+            ? entries.filter(entry => `${entry.author.id}:${entry.post.id}` !== this._oneLineQuizLastKey)
+            : entries;
+        const entry = availableEntries[Math.floor(Math.random() * availableEntries.length)];
+        const {author, post} = entry;
+        const excerpt = this.getQuizExcerpt(entry.stanzas);
+        if (!excerpt.length) {
+            alert('Не удалось выбрать строки из произведения.');
+            return;
+        }
+
+        this._oneLineQuizLastKey = `${author.id}:${post.id}`;
+        const visibleLineIndex = Math.floor(Math.random() * excerpt.length);
+        $('#oneLineQuizAuthor').html(`<span class="one-line-quiz-secret">${escapeHtml(author.lastName || 'Автор неизвестен')}</span>`);
+        $('#oneLineQuizExcerpt').html(excerpt.map((line, index) =>
+            `<div class="one-line-quiz-line">${index === visibleLineIndex
+                ? escapeHtml(line)
+                : `<span class="one-line-quiz-secret">${escapeHtml(line)}</span>`}</div>`
+        ).join(''));
+        $('#oneLineQuizOpenPost')
+            .text('Перейти')
+            .attr('title', post.title || 'Полное произведение')
+            .attr('data-author-id', author.id)
+            .attr('data-post-id', post.id);
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('oneLineQuizModal')).show();
+    }
+
 
     /* ==========================================================================
        3. Применение Настроек / Settings Appliers
@@ -1621,6 +1697,24 @@ class PoemApp {
             this.store.selectedPostId = post.id;
             this.store.markAsViewed(authorId);
             this.refresh();
+            window.scrollTo({top: 0, behavior: 'smooth'});
+        });
+
+        $('#oneLineQuizBtn').on('click', () => this.showOneLineQuiz());
+        $('#oneLineQuizNextBtn').on('click', () => this.showOneLineQuiz());
+        $('#oneLineQuizOpenPost').on('click', (e) => {
+            e.preventDefault();
+            const $link = $(e.currentTarget);
+            const authorId = $link.attr('data-author-id');
+            const postId = $link.attr('data-post-id');
+            if (!authorId || !postId) return;
+
+            this.resetSearchQuery();
+            this.store.selectedAuthorId = authorId;
+            this.store.selectedPostId = postId;
+            this.store.markAsViewed(authorId);
+            this.refresh();
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('oneLineQuizModal')).hide();
             window.scrollTo({top: 0, behavior: 'smooth'});
         });
     }

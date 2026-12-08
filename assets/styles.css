@@ -92,6 +92,7 @@
     --accent-hover: #70331d;
     --border-color: #e8e1d7;
     --highlight-bg: #f2ebd9;
+    --quiz-hidden-bg: #ead8ad;
     --shadow-color: rgba(60, 45, 30, 0.06);
 
     --font-serif: 'Merriweather', Georgia, serif;
@@ -1423,6 +1424,41 @@ a.view-all {
 }
 
 /* Модальное окно выбора авторов для EPUB */
+.one-line-quiz-author {
+    font-family: var(--font-display, Georgia, serif);
+    font-size: 1.15rem;
+    font-weight: 600;
+}
+
+.one-line-quiz-excerpt {
+    padding: 0.75rem 1rem;
+    background-color: var(--bg-card);
+    border-radius: 0.5rem;
+    font-family: var(--font-reading, Georgia, serif);
+    font-size: 1.05rem;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+    text-align: left;
+}
+
+.one-line-quiz-line {
+    min-height: 1.8em;
+    user-select: text;
+}
+
+.one-line-quiz-secret {
+    color: var(--quiz-hidden-bg);
+    background-color: var(--quiz-hidden-bg);
+    border-radius: 0.2em;
+    box-shadow: 0 0 0 0.08em var(--quiz-hidden-bg);
+    user-select: text;
+}
+
+.one-line-quiz-secret::selection {
+    color: #fff;
+    background-color: var(--accent-color);
+}
+
 .epub-author-item {
     padding: 0.5rem 0.75rem;
     border-radius: 0.375rem;
