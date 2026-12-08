@@ -511,7 +511,8 @@ class PoemApp {
 
         this._oneLineQuizLastKey = `${author.id}:${post.id}`;
         const visibleLineIndex = Math.floor(Math.random() * excerpt.length);
-        $('#oneLineQuizAuthor').html(`<span class="one-line-quiz-secret">${escapeHtml(author.lastName || 'Автор неизвестен')}</span>`);
+        $('#oneLineQuizAuthor').html(`<span class="one-line-quiz-secret">${escapeHtml(author.firstName + ' ' + author.lastName)}</span>`);
+        $('#oneLineQuizTitle').html(`<span class="one-line-quiz-secret">${escapeHtml(post.title || 'Без названия')}</span>`);
         $('#oneLineQuizExcerpt').html(excerpt.map((line, index) =>
             `<div class="one-line-quiz-line">${index === visibleLineIndex
                 ? escapeHtml(line)
@@ -1702,8 +1703,12 @@ class PoemApp {
 
         $('#oneLineQuizBtn').on('click', () => this.showOneLineQuiz());
         $('#oneLineQuizNextBtn').on('click', () => this.showOneLineQuiz());
+        $('#oneLineQuizRevealBtn').on('click', () => {
+            $('#oneLineQuizModal .one-line-quiz-secret').addClass('is-revealed');
+        });
         $('#oneLineQuizOpenPost').on('click', (e) => {
             e.preventDefault();
+            e.stopPropagation();
             const $link = $(e.currentTarget);
             const authorId = $link.attr('data-author-id');
             const postId = $link.attr('data-post-id');
@@ -1714,8 +1719,35 @@ class PoemApp {
             this.store.selectedPostId = postId;
             this.store.markAsViewed(authorId);
             this.refresh();
-            bootstrap.Modal.getOrCreateInstance(document.getElementById('oneLineQuizModal')).hide();
             window.scrollTo({top: 0, behavior: 'smooth'});
+        });
+
+        const $quizModal = $('#oneLineQuizModal');
+        const $quizDialog = $quizModal.find('.modal-dialog');
+        let dragOrigin = null;
+        let dragOffsetX = 0;
+        let dragOffsetY = 0;
+
+        $quizModal.on('pointerdown', '.one-line-quiz-drag-handle', (e) => {
+            if (e.button !== 0) return;
+            e.preventDefault();
+            dragOrigin = {x: e.clientX - dragOffsetX, y: e.clientY - dragOffsetY};
+            $quizDialog.addClass('is-dragging');
+        });
+        $(document).on('pointermove.oneLineQuizDrag', (e) => {
+            if (!dragOrigin) return;
+            dragOffsetX = e.clientX - dragOrigin.x;
+            dragOffsetY = e.clientY - dragOrigin.y;
+            $quizDialog.css('transform', `translate(${dragOffsetX}px, ${dragOffsetY}px)`);
+        });
+        $(document).on('pointerup.oneLineQuizDrag pointercancel.oneLineQuizDrag', () => {
+            dragOrigin = null;
+            $quizDialog.removeClass('is-dragging');
+        });
+        $quizModal.on('hidden.bs.modal', () => {
+            dragOffsetX = 0;
+            dragOffsetY = 0;
+            $quizDialog.css('transform', '').removeClass('is-dragging');
         });
     }
 

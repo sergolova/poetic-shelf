@@ -253,18 +253,21 @@
 
 <!-- Режим проверки знания строк -->
 <div class="modal fade" id="oneLineQuizModal" tabindex="-1" aria-labelledby="oneLineQuizModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-dialog modal-dialog-centered one-line-quiz-dialog">
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title font-display fw-bold mb-0" id="oneLineQuizModalLabel">Стихи сами себя не вспомнят</h5>
+                <span class="one-line-quiz-drag-handle" title="Перетащить окно" aria-hidden="true"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
             </div>
             <div class="modal-body text-start">
-                <div class="one-line-quiz-author mb-3" id="oneLineQuizAuthor"></div>
+                <div class="poem-title one-line-quiz-author mb-2" id="oneLineQuizAuthor"></div>
+                <div class="one-line-quiz-title mb-1" id="oneLineQuizTitle"></div>
                 <div class="one-line-quiz-excerpt" id="oneLineQuizExcerpt" aria-label="Фрагмент произведения"></div>
             </div>
             <div class="modal-footer justify-content-start gap-3">
                 <a class="view-all" href="#" id="oneLineQuizOpenPost">Перейти</a>
+                <button class="btn btn-vintage-outline" type="button" id="oneLineQuizRevealBtn">Показать</button>
                 <button class="btn btn-vintage-outline" type="button" id="oneLineQuizNextBtn">Далее</button>
             </div>
         </div>

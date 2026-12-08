@@ -160,12 +160,14 @@ body.vintage-app {
 
 /* Динамические размеры шрифта */
 body.font-small .poem-content,
-body.font-small .poem-note-content {
+body.font-small .poem-note-content,
+body.font-small .one-line-quiz-excerpt {
     font-size: 0.85rem;
 }
 
 body.font-large .poem-content,
-body.font-large .poem-note-content {
+body.font-large .poem-note-content,
+body.font-large .one-line-quiz-excerpt {
     font-size: 1.4rem;
 }
 
@@ -1425,20 +1427,44 @@ a.view-all {
 
 /* Модальное окно выбора авторов для EPUB */
 .one-line-quiz-author {
-    font-family: var(--font-display, Georgia, serif);
+    font-family: var(--font-display, Georgia, serif), serif;
     font-size: 1.15rem;
     font-weight: 600;
 }
 
+.one-line-quiz-title {
+    font-family: var(--font-display), sans-serif;
+    font-weight: 700;
+    font-size: 1.25rem;
+}
+
+.one-line-quiz-drag-handle {
+    align-self: stretch;
+    flex: 1 1 auto;
+    min-width: 2rem;
+    margin: -0.5rem 0;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.one-line-quiz-dialog.is-dragging .one-line-quiz-drag-handle {
+    cursor: grabbing;
+}
+
+.one-line-quiz-dialog.is-dragging {
+    transition: none !important;
+}
+
 .one-line-quiz-excerpt {
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 1rem;
     background-color: var(--bg-card);
-    border-radius: 0.5rem;
     font-family: var(--font-reading, Georgia, serif);
-    font-size: 1.05rem;
+    font-size: 1.1rem;
     line-height: 1.8;
     overflow-wrap: anywhere;
     text-align: left;
+    border-left: 3px solid var(--highlight-bg);
 }
 
 .one-line-quiz-line {
@@ -1457,6 +1483,12 @@ a.view-all {
 .one-line-quiz-secret::selection {
     color: #fff;
     background-color: var(--accent-color);
+}
+
+.one-line-quiz-secret.is-revealed {
+    color: var(--text-main);
+    background-color: var(--highlight-bg);
+    box-shadow: 0 0 0 0.08em var(--highlight-bg);
 }
 
 .epub-author-item {
