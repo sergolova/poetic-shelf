@@ -1,9 +1,9 @@
 {
   "mcpServers": {
     "poetic-shelf": {
-      "command": "php",
+      "command": "node",
       "args": [
-        "/абсолютный/путь/к/проекту/server.php",
+        "/абсолютный/путь/к/проекту/mcp-server.js",
         "/абсолютный/путь/к/проекту"
       ]
     }

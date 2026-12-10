@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js --open",
+    "mcp": "node mcp-server.js .",
     "test": "node --test"
   },
   "keywords": [

@@ -4,11 +4,18 @@
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const { spawn } = require('node:child_process');
 
+const {
+    BACKUP_FILE_PATTERN,
+    libraryPaths,
+    fileExists,
+    findLibrarySource,
+    persistLibrary
+} = require('./lib/library');
+
 const PROJECT_ROOT = __dirname;
-const LIBRARY_PATH = path.join(PROJECT_ROOT, 'poetic_shelf_data.json');
+const LIBRARY_PATH = libraryPaths(PROJECT_ROOT).library;
 const HOST = 'localhost';
 const DISPLAY_HOST = 'localhost';
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
@@ -35,115 +42,6 @@ const MIME_TYPES = {
 };
 
 let writeQueue = Promise.resolve();
-
-function emptyLibrary() {
-    return {
-        meta: {
-            appName: 'Поэтическая Полка',
-            version: '1.0',
-            createdAt: new Date().toISOString()
-        },
-        authors: []
-    };
-}
-
-function normalizeLibrary(value) {
-    const candidate = Array.isArray(value)
-        ? { authors: value }
-        : (value?.data && !Array.isArray(value.authors) ? value.data : value);
-
-    if (!candidate || !Array.isArray(candidate.authors)) {
-        throw new Error('JSON должен содержать массив authors.');
-    }
-
-    return {
-        ...(candidate.meta && typeof candidate.meta === 'object' ? { meta: candidate.meta } : {}),
-        authors: candidate.authors
-    };
-}
-
-function updateMetadata(library) {
-    const data = JSON.parse(JSON.stringify(normalizeLibrary(library)));
-    const now = new Date().toISOString();
-    data.meta = {
-        appName: data.meta?.appName || 'Поэтическая Полка',
-        version: data.meta?.version || '1.0',
-        createdAt: data.meta?.createdAt || now,
-        ...data.meta,
-        modifiedAt: now,
-        modifiedBy: 'user',
-        authorsCount: data.authors.length,
-        postsCount: data.authors.reduce((count, author) => count + (author.posts?.length || 0), 0)
-    };
-    return data;
-}
-
-function encodeLibrary(library) {
-    return JSON.stringify(library, null, 2) + '\n';
-}
-
-async function atomicWrite(filePath, contents) {
-    const temporaryPath = `${filePath}.${process.pid}.${crypto.randomUUID()}.tmp`;
-    try {
-        await fs.writeFile(temporaryPath, contents, { encoding: 'utf8', flag: 'wx' });
-        await fs.rename(temporaryPath, filePath);
-    } catch (error) {
-        await fs.rm(temporaryPath, { force: true }).catch(() => {});
-        throw error;
-    }
-}
-
-async function readLibraryFile(filePath) {
-    const contents = await fs.readFile(filePath, 'utf8');
-    return normalizeLibrary(JSON.parse(contents));
-}
-
-async function fileExists(filePath) {
-    try {
-        await fs.access(filePath);
-        return true;
-    } catch {
-        return false;
-    }
-}
-
-async function readInitialLibrary() {
-    if (await fileExists(LIBRARY_PATH)) {
-        try {
-            return { data: await readLibraryFile(LIBRARY_PATH), source: 'project-file' };
-        } catch (error) {
-            console.warn(`Основной файл библиотеки повреждён, ищу бэкап: ${error.message}`);
-        }
-    }
-
-    const backupPaths = (await fs.readdir(PROJECT_ROOT))
-        .filter(name => /^poetic_shelf_backup_.*\.json$/i.test(name))
-        .map(name => path.join(PROJECT_ROOT, name));
-
-    const backupsByDate = await Promise.all(backupPaths.map(async filePath => ({
-        filePath,
-        modifiedAt: (await fs.stat(filePath)).mtimeMs
-    })));
-    backupsByDate.sort((a, b) => b.modifiedAt - a.modifiedAt);
-
-    for (const backup of backupsByDate) {
-        try {
-            return { data: await readLibraryFile(backup.filePath), source: 'legacy-backup' };
-        } catch {
-            // Если последний бэкап повреждён, пробуем следующий.
-        }
-    }
-
-    try {
-        return { data: await readLibraryFile(path.join(PROJECT_ROOT, 'data.json')), source: 'data-json' };
-    } catch (error) {
-        if (error.code !== 'ENOENT') {
-            console.warn(`Не удалось загрузить data.json: ${error.message}`);
-        }
-    }
-
-    return { data: emptyLibrary(), source: 'empty' };
-}
 
 function sendJson(response, statusCode, value) {
     const body = JSON.stringify(value);
@@ -186,32 +84,6 @@ async function readRequestJson(request) {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-async function makeDailySnapshot() {
-    if (!(await fileExists(LIBRARY_PATH))) return;
-
-    const date = new Date().toISOString().slice(0, 10);
-    const snapshotPath = path.join(PROJECT_ROOT, `poetic_shelf_backup_${date}.json`);
-    if (await fileExists(snapshotPath)) return;
-
-    const existingContents = await fs.readFile(LIBRARY_PATH, 'utf8');
-    try {
-        normalizeLibrary(JSON.parse(existingContents));
-    } catch {
-        // Не сохраняем повреждённый основной файл поверх исправного бэкапа.
-        return;
-    }
-    await atomicWrite(snapshotPath, existingContents);
-}
-
-async function persistLibrary(input) {
-    const data = updateMetadata(input);
-    const serialized = encodeLibrary(data);
-
-    await makeDailySnapshot();
-    await atomicWrite(LIBRARY_PATH, serialized);
-    return data;
-}
-
 async function handleApi(request, response, pathname) {
     if (!isLocalRequest(request)) {
         sendJson(response, 403, { error: 'Доступ разрешён только с локального адреса.' });
@@ -229,7 +101,8 @@ async function handleApi(request, response, pathname) {
 
     if (pathname === '/api/library' && request.method === 'GET') {
         try {
-            sendJson(response, 200, await readInitialLibrary());
+            const source = await findLibrarySource(PROJECT_ROOT);
+            sendJson(response, 200, { data: source.data, source: source.source });
         } catch (error) {
             console.error(`Ошибка чтения библиотеки: ${error.message}`);
             sendJson(response, 500, { error: 'Не удалось прочитать файл библиотеки.' });
@@ -240,7 +113,9 @@ async function handleApi(request, response, pathname) {
     if (pathname === '/api/library' && request.method === 'PUT') {
         try {
             const body = await readRequestJson(request);
-            const task = writeQueue.catch(() => {}).then(() => persistLibrary(body.data ?? body));
+            const task = writeQueue.catch(() => {}).then(() =>
+                persistLibrary(PROJECT_ROOT, body.data ?? body, { modifiedBy: 'user' })
+            );
             writeQueue = task.catch(() => {});
             const data = await task;
             sendJson(response, 200, { ok: true, file: 'poetic_shelf_data.json', data });
@@ -274,8 +149,9 @@ function resolveStaticPath(pathname) {
     const baseName = path.basename(filePath).toLowerCase();
     if (
         baseName === 'poetic_shelf_data.json' ||
-        /^poetic_shelf_backup_.*\.json$/i.test(baseName) ||
-        baseName === 'server.php' ||
+        baseName === 'poetic_shelf_data.previous.json' ||
+        BACKUP_FILE_PATTERN.test(baseName) ||
+        baseName === 'mcp-server.js' ||
         baseName === 'mcp_server.log'
     ) return null;
 
