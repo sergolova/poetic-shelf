@@ -1498,6 +1498,10 @@ a.view-all {
     user-select: text;
 }
 
+.one-line-quiz-gap {
+    min-height: 0.9em;
+}
+
 .one-line-quiz-secret {
     color: var(--quiz-hidden-bg);
     background-color: var(--quiz-hidden-bg);

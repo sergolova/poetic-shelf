@@ -461,37 +461,33 @@ class PoemApp {
             .replace(/\r\n?/g, '\n')
             .replace(/\u00a0/g, ' ');
 
-        return text.split(/\n\s*\n+/)
+        const stanzas = text.split(/\n\s*\n+/)
             .map(stanza => stanza.split('\n').map(line => line.trim()).filter(Boolean))
             .filter(stanza => stanza.length > 0);
+        // Пустая строка между строфами сохраняется для ориентации, но не считается строкой стиха.
+        return stanzas.flatMap((stanza, i) => i ? ['', ...stanza] : stanza);
     }
 
-    /** Выбирает строфу или короткий фрагмент вокруг случайной строки. */
-    getQuizExcerpt(stanzas) {
+    /** Выбирает короткий фрагмент вокруг случайной строки, сохраняя пустые строки между строфами. */
+    getQuizExcerpt(lines) {
+        const contentIndexes = lines
+            .map((line, index) => (line ? index : -1))
+            .filter(index => index >= 0);
+        if (contentIndexes.length <= 5) return lines;
+
         const randomIndex = length => Math.floor(Math.random() * length);
-        const stanzaCandidates = stanzas.filter(stanza => stanza.length >= 4);
-
-        if (stanzaCandidates.length) {
-            const stanza = stanzaCandidates[randomIndex(stanzaCandidates.length)];
-            if (stanza.length <= 5) return stanza;
-            const excerptLength = Math.random() < 0.5 ? 4 : 5;
-            const start = randomIndex(stanza.length - excerptLength + 1);
-            return stanza.slice(start, start + excerptLength);
-        }
-
-        const lines = stanzas.flat();
-        if (lines.length >= 5) {
-            const center = 2 + randomIndex(lines.length - 4);
-            return lines.slice(center - 2, center + 3);
-        }
-        return lines;
+        const excerptLength = Math.random() < 0.5 ? 4 : 5;
+        const startPos = randomIndex(contentIndexes.length - excerptLength + 1);
+        const start = contentIndexes[startPos];
+        const end = contentIndexes[startPos + excerptLength - 1];
+        return lines.slice(start, end + 1);
     }
 
     /** Открывает случайный фрагмент для проверки знания произведений. */
     showOneLineQuiz() {
         const entries = (this.store.data.authors || []).flatMap(author =>
-            (author.posts || []).map(post => ({author, post, stanzas: this.getQuizPoemStanzas(post)}))
-                .filter(entry => entry.stanzas.some(stanza => stanza.length > 0))
+            (author.posts || []).map(post => ({author, post, lines: this.getQuizPoemStanzas(post)}))
+                .filter(entry => entry.lines.some(line => line))
         );
         if (!entries.length) {
             alert('В каталоге нет произведений с текстом.');
@@ -503,21 +499,23 @@ class PoemApp {
             : entries;
         const entry = availableEntries[Math.floor(Math.random() * availableEntries.length)];
         const {author, post} = entry;
-        const excerpt = this.getQuizExcerpt(entry.stanzas);
+        const excerpt = this.getQuizExcerpt(entry.lines);
         if (!excerpt.length) {
             alert('Не удалось выбрать строки из произведения.');
             return;
         }
 
         this._oneLineQuizLastKey = `${author.id}:${post.id}`;
-        const visibleLineIndex = Math.floor(Math.random() * excerpt.length);
+        const contentIndexes = excerpt.map((line, index) => (line ? index : -1)).filter(index => index >= 0);
+        const visibleLineIndex = contentIndexes[Math.floor(Math.random() * contentIndexes.length)];
         $('#oneLineQuizAuthor').html(`<span class="one-line-quiz-secret">${escapeHtml(author.firstName + ' ' + author.lastName)}</span>`);
         $('#oneLineQuizTitle').html(`<span class="one-line-quiz-secret">${escapeHtml(post.title || 'Без названия')}</span>`);
-        $('#oneLineQuizExcerpt').html(excerpt.map((line, index) =>
-            `<div class="one-line-quiz-line">${index === visibleLineIndex
+        $('#oneLineQuizExcerpt').html(excerpt.map((line, index) => {
+            if (!line) return '<div class="one-line-quiz-line one-line-quiz-gap" aria-hidden="true"></div>';
+            return `<div class="one-line-quiz-line">${index === visibleLineIndex
                 ? escapeHtml(line)
-                : `<span class="one-line-quiz-secret">${escapeHtml(line)}</span>`}</div>`
-        ).join(''));
+                : `<span class="one-line-quiz-secret">${escapeHtml(line)}</span>`}</div>`;
+        }).join(''));
         $('#oneLineQuizOpenPost')
             .text('Перейти')
             .attr('title', post.title || 'Полное произведение')
