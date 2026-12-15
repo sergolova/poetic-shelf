@@ -507,14 +507,22 @@ class PoemUI {
          ${post.links.map(l => {
                 const icon = isYoutube(l.url) ? '▶️' : '🔗';
                 const ytId = this.getYouTubeId(l.url);
+                let displayUrl = l.url;
+                try {
+                    displayUrl = decodeURIComponent(l.url);
+                } catch (error) {
+                    // Если адрес содержит некорректное percent-кодирование,
+                    // показываем его как есть.
+                }
                 // Превью не вставляем сразу: img.src тянет сеть при каждом
                 // рендере, а приложение должно работать офлайн. Адрес
                 // кладём в data-атрибут, картинку подгружает
                 // loadYouTubeThumbnails() по наведению; без сети элемент
                 // тихо исчезает (см. onerror в ui.js).
                 const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-thumb="https://i.ytimg.com/vi/${ytId}/hqdefault.jpg"></span>` : '';
-                return `<span class="link-tooltip-container position-relative d-inline-block">
-                 <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="poem-link-badge">${icon} ${escapeHtml(l.title || l.url)} ↗</a>
+                return `<span class="poem-link-item link-tooltip-container position-relative">
+                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge">${icon} ${escapeHtml(l.title || displayUrl)} ↗</a>
+                 <button type="button" class="copy-poem-link-btn" data-url="${escapeHtml(l.url)}" title="Скопировать ссылку" aria-label="Скопировать ссылку">⧉</button>
                  ${thumb}
                </span>`;
             }).join('')}

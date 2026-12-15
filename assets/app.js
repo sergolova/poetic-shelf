@@ -1525,6 +1525,31 @@ class PoemApp {
 
         $('#addLinkRowBtn').on('click', () => this.ui.addLinkRow('', '', true));
         $(document).on('click', '.remove-link-btn', (e) => $(e.currentTarget).closest('.link-row').remove());
+        $(document).on('click', '.copy-poem-link-btn', async (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const $button = $(e.currentTarget);
+            const url = String($button.attr('data-url') || '');
+            try {
+                if (navigator.clipboard?.writeText) {
+                    await navigator.clipboard.writeText(url);
+                } else {
+                    const textarea = document.createElement('textarea');
+                    textarea.value = url;
+                    textarea.style.position = 'fixed';
+                    textarea.style.opacity = '0';
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    const copied = document.execCommand('copy');
+                    textarea.remove();
+                    if (!copied) throw new Error('Буфер обмена недоступен');
+                }
+                $button.attr('title', 'Ссылка скопирована');
+                window.setTimeout(() => $button.attr('title', 'Скопировать ссылку'), 1500);
+            } catch (error) {
+                alert('Не удалось скопировать ссылку.');
+            }
+        });
 
         $(document).on('click', '.bookmark-btn', (e) => {
             e.stopPropagation();

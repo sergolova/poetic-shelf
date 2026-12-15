@@ -925,6 +925,13 @@ a.view-all {
 }
 
 /* Ссылки-источники */
+.poem-link-item {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+}
+
 .poem-link-badge {
     font-size: 0.8rem;
     text-decoration: none;
@@ -934,10 +941,29 @@ a.view-all {
     border-radius: 8px;
     border: 1px solid var(--border-color);
     transition: all 0.15s ease;
-    max-width: 380px;
+    display: inline-block;
+    min-width: 0;
+    /*max-width: calc(100% - 30px);*/
+    box-sizing: border-box;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
+}
+
+.copy-poem-link-btn {
+    flex: 0 0 auto;
+    margin-left: 4px;
+    padding: 2px 5px;
+    border: 0;
+    border-radius: 5px;
+    color: var(--text-muted);
+    background: transparent;
+    line-height: 1;
+}
+
+.copy-poem-link-btn:hover {
+    color: var(--accent-color);
+    background-color: var(--highlight-bg);
 }
 
 .poem-link-badge:hover {
