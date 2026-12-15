@@ -1237,19 +1237,25 @@ a.view-all {
 .timeline-bar-wrapper {
     position: relative;
     user-select: none;
-    height: 40px;
+    height: 64px;
+}
+
+/* Шкала приглушена, пока на неё не навели курсор; панель настроек — нет */
+.timeline-stage {
+    position: absolute;
+    inset: 0;
     opacity: 0.5;
     transition: opacity 3s ease-out;
 }
 
-.timeline-bar-wrapper:hover {
+.timeline-bar-wrapper:hover .timeline-stage {
     opacity: 1;
     transition: opacity 0.2s ease-in;
 }
 
 .timeline-line {
     position: absolute;
-    top: 15px;
+    top: 40px;
     left: 1.5rem;
     right: 1.5rem;
     height: 1px;
@@ -1257,29 +1263,61 @@ a.view-all {
     z-index: 1;
 }
 
-.timeline-dots-container {
+.timeline-bars-container {
     position: relative;
-    height: 30px;
+    height: 64px;
 }
 
-/* Обертка отдельной точки */
-.timeline-dot-wrapper {
+/* Общий маркер года: столбик гистограммы или прежний кружок */
+.timeline-year-marker {
     position: absolute;
-    top: 50%;
-    transform: translate(-50%, -50%);
     z-index: 2;
     cursor: pointer;
 }
 
-.timeline-dot-wrapper.active {
-    z-index: 10; /* Поднимает активную точку над неактивными */
+.timeline-year-marker.active {
+    z-index: 10; /* Поднимает активный год над остальными */
 }
 
-.timeline-dot-wrapper:hover {
+.timeline-year-marker:hover {
     z-index: 20;
 }
 
-/* Неактивная точка (у текущего автора нет произведений) */
+/* Гистограмма: область наведения от середины до середины соседних лет */
+.timeline-bar-column {
+    bottom: 24px; /* 64px контейнера − 40px линии */
+    height: 37px; /* максимальная высота столбика */
+}
+
+/* Столбик: высота задаётся из JS, ширина фиксирована */
+.timeline-bar {
+    position: absolute;
+    bottom: 0;
+    width: 4px;
+    background-color: #c9c1b7;
+    border-radius: 1px 1px 0 0;
+    transform: translateX(-50%);
+    transform-origin: bottom center;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.timeline-bar-column:hover .timeline-bar {
+    background-color: color-mix(in srgb, var(--accent-color), #fff 55%);
+    transform: translateX(-50%) scaleX(1.35);
+}
+
+/* Активный год (у текущего автора есть произведения) */
+.timeline-bar-column.active .timeline-bar {
+    background-color: color-mix(in srgb, var(--accent-color), #fff 20%);
+}
+
+/* Прежний вид: кружки с количеством.
+   Геометрия намеренно повторяет старую версию: 30 px под линией. */
+.timeline-dot-wrapper {
+    top: 50%;
+    transform: translate(-50%, -50%);
+}
+
 .timeline-dot {
     width: 12px;
     height: 12px;
@@ -1290,21 +1328,15 @@ a.view-all {
     position: relative;
 }
 
-.timeline-dot-wrapper:hover .timeline-dot {
+.timeline-year-marker:hover .timeline-dot {
     transform: scale(1.3);
 }
 
-/* Активный год (у текущего автора есть произведения) */
 .timeline-dot-wrapper.active .timeline-dot {
-    width: 12px;
-    height: 12px;
     background-color: color-mix(in srgb, var(--accent-color), #fff 20%);
     border: 1px solid color-mix(in srgb, var(--accent-color), #000 15%);
-    z-index: 999999;
 }
 
-/* Счётчик произведений внутри кружка */
-/* Объединение .timeline-dot-count и .timeline-dot-wrapper .timeline-dot-count */
 .timeline-dot-count {
     position: absolute;
     top: 50%;
@@ -1322,10 +1354,181 @@ a.view-all {
     color: #c3c3c3;
 }
 
-/* Год под точкой */
+/* Старый вид сохраняет прежнюю геометрию блока: высота 40 px, линия на 15 px */
+.timeline-bar-wrapper.view-dots {
+    height: 40px;
+}
+
+.timeline-bar-wrapper.view-dots .timeline-line {
+    top: 15px;
+}
+
+.timeline-bar-wrapper.view-dots .timeline-bars-container {
+    height: 30px;
+}
+
+.timeline-bar-wrapper.view-dots .timeline-year-label {
+    top: 22px;
+    line-height: inherit;
+}
+
+.timeline-bar-wrapper.view-dots .timeline-dot-wrapper .timeline-dropdown-menu {
+    top: 25px;
+}
+
+/* Панель настроек шкалы в правом верхнем углу.
+   Пока курсора на шкале нет — кнопка плавно скрыта, как и сама шкала. */
+.timeline-controls {
+    position: absolute;
+    top: 2px;
+    right: 16px;
+    z-index: 30;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.timeline-bar-wrapper:hover .timeline-controls,
+.timeline-controls:focus-within,
+.timeline-controls.is-open {
+    opacity: 1;
+}
+
+/* На сенсорных экранах наведения нет — кнопку не прячем */
+@media (hover: none) {
+    .timeline-controls {
+        opacity: 1;
+    }
+}
+
+.timeline-settings-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 22px;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    background-color: var(--bg-card);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: color 0.2s ease, border-color 0.2s ease;
+}
+
+.timeline-settings-btn:hover,
+.timeline-settings-btn.is-open {
+    color: var(--accent-color);
+    border-color: var(--accent-color);
+}
+
+.timeline-settings-menu {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    width: 250px;
+    padding: 10px 12px 12px;
+    background-color: var(--bg-card);
+    color: var(--text-main);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    box-shadow: 0 8px 20px var(--shadow-color);
+    z-index: 1000;
+}
+
+.timeline-settings-menu.show {
+    display: block;
+}
+
+.timeline-settings-title {
+    margin-bottom: 8px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.timeline-settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.timeline-settings-row + .timeline-settings-row {
+    margin-top: 10px;
+}
+
+.timeline-settings-row-column {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+}
+
+.timeline-settings-label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.timeline-settings-label {
+    font-size: 12px;
+    color: var(--text-main);
+}
+
+.timeline-start-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent-color);
+    font-variant-numeric: tabular-nums;
+}
+
+.timeline-view-switch {
+    display: inline-flex;
+    padding: 2px;
+    background-color: var(--bg-main);
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+}
+
+.timeline-view-option {
+    padding: 2px 8px;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.timeline-view-option:hover {
+    color: var(--accent-color);
+}
+
+.timeline-view-option.active {
+    background-color: var(--accent-color);
+    color: #fff;
+}
+
+.timeline-view-option.active:hover {
+    color: #fff;
+}
+
+.timeline-start-range {
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent-color);
+    cursor: pointer;
+}
+
+/* Год под шкалой */
 .timeline-year-label {
     position: absolute;
-    top: 18px;
+    top: 44px;
     left: 50%;
     transform: translateX(-50%);
     font-size: 10px;
@@ -1359,7 +1562,7 @@ a.view-all {
 .timeline-dropdown-menu {
     display: none;
     position: absolute;
-    top: 25px;
+    top: calc(100% + 22px); /* ниже подписей лет */
     left: 50%;
     transform: translateX(-50%);
     background: #ffffff;
@@ -1369,6 +1572,17 @@ a.view-all {
     max-width: 300px;
     z-index: 1000;
     padding: 6px 0;
+}
+
+/* У крайних лет меню прижимается к краю шкалы, а не уходит за экран */
+.timeline-year-marker.edge-left .timeline-dropdown-menu {
+    left: 0;
+    transform: none;
+}
+
+.timeline-year-marker.edge-right .timeline-dropdown-menu {
+    left: 100%;
+    transform: translateX(-100%);
 }
 
 .timeline-dropdown-header {

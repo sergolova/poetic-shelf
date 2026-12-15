@@ -55,6 +55,12 @@ const STORAGE_KEYS = {
     /** Выбранное произведение (id). */
     SELECTED_POST: 'selectedPostId',
 
+    /** Вид временной шкалы: TIMELINE_VIEWS.* */
+    TIMELINE_VIEW: 'timelineView',
+
+    /** Начальный год временной шкалы (число, необязательно). */
+    TIMELINE_START_YEAR: 'timelineStartYear',
+
     /** Ширина сайдбара со списком авторов, в пикселях. */
     SIDEBAR_WIDTH: 'authorsSidebarWidth',
 
@@ -121,12 +127,22 @@ const SORT_AUTHORS = {
     BOOKMARKS_COUNT: 'bm'
 };
 
+/** Допустимые значения вида временной шкалы. */
+const TIMELINE_VIEWS = {
+    /** Гистограмма по годам. */
+    HISTOGRAM: 'histogram',
+    /** Прежние кружки с количеством произведений. */
+    DOTS: 'dots'
+};
+
 /** Значение по умолчанию для ключа, когда оно ещё не записано. */
 const STORAGE_DEFAULTS = {
     THEME: THEME.LIGHT,
     FONT_SIZE: FONT_SIZE.NORMAL,
     COLUMNS: COLUMNS.ONE,
-    AUTHOR_SORT: SORT_AUTHORS.ALPHABET
+    AUTHOR_SORT: SORT_AUTHORS.ALPHABET,
+    TIMELINE_VIEW: TIMELINE_VIEWS.HISTOGRAM,
+    TIMELINE_START_YEAR: null
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

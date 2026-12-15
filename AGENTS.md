@@ -15,7 +15,7 @@
 | `PoemApp` | `assets/app.js` | Контроллер. Инициализация, привязка событий, координация Store и UI |
 | `PoemStore` | `assets/store.js` | Модель. CRUD авторов/произведений, localStorage, импорт/экспорт, закладки и теги, поиск дубликатов |
 | `PoemUI` | `assets/ui.js` | Представление. Рендеринг списков, карточек, модальных окон, навигация |
-| `TimelineBar` | `assets/timebar.js` | Компонент временной шкалы (годы, точки, выпадающие меню) |
+| `TimelineBar` | `assets/timebar.js` | Компонент временной шкалы (гистограмма по годам, выпадающие меню) |
 | `DuplicateDetector` | `assets/DuplicateDetector.js` | Поиск дубликатов авторов и произведений |
 | Локальный сервер | `server.js` | Раздаёт SPA и API; хранит библиотеку в `poetic_shelf_data.json` рядом с проектом, использует только встроенные модули Node.js |
 
@@ -36,7 +36,7 @@
 
 Константы имён и значений — в `assets/storage-keys.js`:
 - `STORAGE_KEYS` — все ключи `localStorage`, которые пишет приложение
-- `THEME`, `FONT_SIZE`, `COLUMNS`, `SORT_AUTHORS` — допустимые значения настроек
+- `THEME`, `FONT_SIZE`, `COLUMNS`, `SORT_AUTHORS`, `TIMELINE_VIEWS` — допустимые значения настроек
 - `STORAGE_DEFAULTS` — значения по умолчанию
 
 Файл подключается в `index.html` **первым**, раньше jQuery: остальной код
@@ -126,7 +126,7 @@ $(document).ready(() => {
 - **Нет сборщика** — все файлы загружаются как обычные `<script>`. При добавлении нового файла его нужно подключить в `index.html` в правильном порядке
 - **jQuery для DOM** — используется `$()` для выборки, событий, анимаций. Не смешивать с React/Vue
 - **Bootstrap модалки** — `bootstrap.Modal` для форм авторов, произведений, выбора авторов для EPUB, поиска дубликатов
-- **Файл проекта как основное хранилище** — `server.js` читает и пишет `poetic_shelf_data.json`, а `PoemStore` синхронизирует копию в localStorage. При отсутствии Node API сохраняется прежний режим с localStorage, импортом и экспортом. Настройки UI по-прежнему лежат в отдельных ключах `storage-keys.js`: `THEME`, `FONT_SIZE`, `COLUMNS`, `AUTHOR_SORT`, `POST_TAG_FILTER`, `LAST_VIEWED`, `SELECTED_AUTHOR`, `SELECTED_POST`, `SIDEBAR_WIDTH`, `EPUB_AUTHORS`, `TITLE_INDEX`, `SUBTITLE_INDEX`. `FILE_SYNC_PENDING` отмечает изменения, ожидающие переноса в файл; `FILE_SYNC_LINKED` помогает сохранить правки, сделанные в запасном режиме. Старый `POST_BOOKMARKS` читается только при миграции закладок в `Post.bookmarked`.
+- **Файл проекта как основное хранилище** — `server.js` читает и пишет `poetic_shelf_data.json`, а `PoemStore` синхронизирует копию в localStorage. При отсутствии Node API сохраняется прежний режим с localStorage, импортом и экспортом. Настройки UI по-прежнему лежат в отдельных ключах `storage-keys.js`: `THEME`, `FONT_SIZE`, `COLUMNS`, `AUTHOR_SORT`, `POST_TAG_FILTER`, `LAST_VIEWED`, `SELECTED_AUTHOR`, `SELECTED_POST`, `SIDEBAR_WIDTH`, `EPUB_AUTHORS`, `TITLE_INDEX`, `SUBTITLE_INDEX`, `TIMELINE_VIEW`, `TIMELINE_START_YEAR`. `FILE_SYNC_PENDING` отмечает изменения, ожидающие переноса в файл; `FILE_SYNC_LINKED` помогает сохранить правки, сделанные в запасном режиме. Старый `POST_BOOKMARKS` читается только при миграции закладок в `Post.bookmarked`.
 - **Запуск** — `npm start` или `start.bat` запускает Node-сервер на `http://localhost:3000` и открывает браузер. Оставить окно сервера открытым. `npx serve .` и `file://` используют запасной режим localStorage.
 - **Счётчик изменений** — ключ `STORAGE_KEYS.UNSAVED_COUNT` считает изменения с последнего JSON-экспорта. В браузерном режиме показывает красный бейдж; в файловом режиме число находится в меню как напоминание о резервной копии, а над кнопкой видны только ожидание записи или ошибка.
 - **Распознавание переводов** — `detectTranslationPattern()` в `ui.js` решает, показывать ли произведение в две колонки «оригинал | перевод» (кнопка `⇆`). Пороги — константы `TRANSLATION_*` рядом с функцией. Гейты `MIN_PAIRS` и `MIN_COVERAGE` обнуляют confidence ДО вычисления, поэтому неверные значения там дают тихое «не перевод», а не исключение
@@ -134,6 +134,7 @@ $(document).ready(() => {
 - **Случайные заголовки** — массивы `PoemApp.poeticTitles` и `PoemApp.poeticSubtitles` ротируются каждые 30 секунд в шапке
 - **Выбор авторов для EPUB** — модальное окно `epubAuthorsModal` позволяет пользователю выбрать авторов для экспорта. Выбор сохраняется в `localStorage` под ключом `STORAGE_KEYS.EPUB_AUTHORS`
 - **Поиск дубликатов** — `DuplicateDetector` ищет дубликаты по ФИО авторов и названиям произведений. Результаты отображаются в модальном окне `duplicatesModal` с вкладками
+- **Временная шкала** — `TimelineBar` умеет два вида: гистограмму (по умолчанию) и прежние кружки с количеством. В гистограмме высота столбика года растёт как `sqrt` от количества произведений, верхний зазор — 3 px, а зона наведения тянется от середины до середины соседних лет. Диапазон начинается от реального минимального года (в библиотеке есть произведения 1599 года). Справа — кнопка настроек с переключателем «Новый/Старый» и ползунком начального года; выбор хранится в `STORAGE_KEYS.TIMELINE_VIEW` и `STORAGE_KEYS.TIMELINE_START_YEAR`
 
 ## MCP Server и интеграция с AI
 

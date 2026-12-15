@@ -211,7 +211,21 @@
     background-color: var(--border-color);
 }
 
-/* Неактивная точка */
+/* Столбик года */
+[data-theme="dark"] .timeline-bar {
+    background-color: #3a4653;
+}
+
+[data-theme="dark"] .timeline-bar-column:hover .timeline-bar {
+    background-color: color-mix(in srgb, var(--accent-color), #fff 25%);
+}
+
+/* Активный год */
+[data-theme="dark"] .timeline-bar-column.active .timeline-bar {
+    background-color: color-mix(in srgb, var(--accent-color), #000 15%);
+}
+
+/* Прежний вид: неактивная точка */
 [data-theme="dark"] .timeline-dot {
     background-color: #3a4653;
     border-color: #5a6673;
@@ -232,7 +246,7 @@
     color: #151a20;
 }
 
-/* Год под точкой */
+/* Год под шкалой */
 [data-theme="dark"] .timeline-year-label {
     color: var(--text-muted);
 }
