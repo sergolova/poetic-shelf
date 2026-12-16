@@ -1,13 +1,13 @@
 /* ==========================================================================
    assets/theme-dark.css
    Альтернативная тёмная тема — «Ночная библиотека».
-   Активируется при наличии атрибута [data-theme="dark"] на теге <body>.
+   Общие стили активируются при наличии атрибута data-theme="dark" или data-theme="dark-2" на теге <body>.
    ========================================================================== */
 
 /* ==========================================================================
    1. Переменные тёмной темы / Dark Theme Variables
    ========================================================================== */
-[data-theme="dark"] {
+:is([data-theme="dark"], [data-theme="dark-2"]) {
     /* Глубокий сине-графитовый фон + холодный бумажный текст */
     --bg-main: #10151c;
     --bg-card: #18202a;
@@ -28,60 +28,60 @@
 /* ==========================================================================
    2. Базовые элементы интерфейса / Base Layout Overrides
    ========================================================================== */
-[data-theme="dark"] body {
+:is([data-theme="dark"], [data-theme="dark-2"]) body {
     background-color: var(--bg-main);
     color: var(--text-main);
 }
 
-[data-theme="dark"] .card {
+:is([data-theme="dark"], [data-theme="dark-2"]) .card {
     background-color: var(--bg-card);
     color: var(--text-main);
     border-color: var(--border-color);
 }
 
-[data-theme="dark"] .app-header {
+:is([data-theme="dark"], [data-theme="dark-2"]) .app-header {
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .bg-light,
-[data-theme="dark"] .bg-white {
+:is([data-theme="dark"], [data-theme="dark-2"]) .bg-light,
+:is([data-theme="dark"], [data-theme="dark-2"]) .bg-white {
     background-color: var(--bg-card) !important;
 }
 
-[data-theme="dark"] .text-muted {
+:is([data-theme="dark"], [data-theme="dark-2"]) .text-muted {
     color: var(--text-muted) !important;
 }
 
-[data-theme="dark"] .storage-status-success {
+:is([data-theme="dark"], [data-theme="dark-2"]) .storage-status-success {
     color: #75d39a !important;
 }
 
-[data-theme="dark"] .storage-status-warning {
+:is([data-theme="dark"], [data-theme="dark-2"]) .storage-status-warning {
     color: #f2c66d !important;
 }
 
-[data-theme="dark"] .storage-status-danger {
+:is([data-theme="dark"], [data-theme="dark-2"]) .storage-status-danger {
     color: #ff8792 !important;
 }
 
-[data-theme="dark"] .bookmark-border {
+:is([data-theme="dark"], [data-theme="dark-2"]) .bookmark-border {
     color: #e5a051 !important;
 }
 
-[data-theme="dark"] .border,
-[data-theme="dark"] .border-bottom,
-[data-theme="dark"] .border-top {
+:is([data-theme="dark"], [data-theme="dark-2"]) .border,
+:is([data-theme="dark"], [data-theme="dark-2"]) .border-bottom,
+:is([data-theme="dark"], [data-theme="dark-2"]) .border-top {
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] hr {
+:is([data-theme="dark"], [data-theme="dark-2"]) hr {
     border-color: var(--border-color);
     opacity: 1;
 }
 
 /* Фильтры для фотографий в тёмной теме */
-[data-theme="dark"] .author-avatar-wrapper img,
-[data-theme="dark"] .hero-avatar-img {
+:is([data-theme="dark"], [data-theme="dark-2"]) .author-avatar-wrapper img,
+:is([data-theme="dark"], [data-theme="dark-2"]) .hero-avatar-img {
     filter:
             brightness(0.78)
             contrast(1.08)
@@ -93,51 +93,51 @@
 /* ==========================================================================
    3. Кнопки / Buttons Overrides
    ========================================================================== */
-[data-theme="dark"] .btn-outline-secondary {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-outline-secondary {
     color: #b7c0ca;
     border-color: #43505e;
 }
 
-[data-theme="dark"] .btn-outline-secondary:hover,
-[data-theme="dark"] .btn-outline-secondary:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-outline-secondary:hover,
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-outline-secondary:focus {
     color: #10151c;
     background-color: #b7c0ca;
     border-color: #b7c0ca;
 }
 
-[data-theme="dark"] .btn-accent {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-accent {
     background-color: var(--accent-color) !important;
     border-color: var(--accent-color) !important;
     color: #17130c !important;
 }
 
-[data-theme="dark"] .btn-accent:hover,
-[data-theme="dark"] .btn-accent:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-accent:hover,
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-accent:focus {
     background-color: var(--accent-hover) !important;
     border-color: var(--accent-hover) !important;
     color: #17130c !important;
 }
 
-[data-theme="dark"] .btn-vintage-outline {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-vintage-outline {
     color: var(--accent-color);
     border-color: var(--accent-color);
 }
 
-[data-theme="dark"] .btn-vintage-outline:hover,
-[data-theme="dark"] .btn-vintage-outline:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-vintage-outline:hover,
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-vintage-outline:focus {
     color: #17130c;
     background-color: var(--accent-color);
     border-color: var(--accent-color);
 }
 
 /* Активные Bootstrap-кнопки переключателей */
-[data-theme="dark"] .btn-check:checked + .btn-outline-secondary {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-check:checked + .btn-outline-secondary {
     color: #10151c;
     background-color: var(--accent-color);
     border-color: var(--accent-color);
 }
 
-[data-theme="dark"] .btn-check:checked + .btn-vintage-outline {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-check:checked + .btn-vintage-outline {
     background-color: #8e7b52;
     border-color: #8e7b52;
     color: var(--bg-main) !important;
@@ -147,36 +147,36 @@
 /* ==========================================================================
    4. Списки и таблицы / Lists & Tables Overrides
    ========================================================================== */
-[data-theme="dark"] .list-group-item {
+:is([data-theme="dark"], [data-theme="dark-2"]) .list-group-item {
     background-color: var(--bg-card) !important;
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .list-group-item-action:hover,
-[data-theme="dark"] .list-group-item-action:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .list-group-item-action:hover,
+:is([data-theme="dark"], [data-theme="dark-2"]) .list-group-item-action:focus {
     background-color: var(--highlight-bg) !important;
     color: var(--text-main) !important;
 }
 
-[data-theme="dark"] .table {
+:is([data-theme="dark"], [data-theme="dark-2"]) .table {
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .table > :not(caption) > * > * {
+:is([data-theme="dark"], [data-theme="dark-2"]) .table > :not(caption) > * > * {
     background-color: transparent;
     color: var(--text-main);
     border-color: var(--border-color);
 }
 
 /* Совпавший автор и временные элементы авторов */
-[data-theme="dark"] .matched-author {
+:is([data-theme="dark"], [data-theme="dark-2"]) .matched-author {
     background-color: var(--accent-color) !important;
     color: #151a20 !important;
 }
 
-[data-theme="dark"] .author-time-item {
+:is([data-theme="dark"], [data-theme="dark-2"]) .author-time-item {
     color: var(--text-main);
 }
 
@@ -184,22 +184,25 @@
 /* ==========================================================================
    5. Карточки произведений и Закладки / Poem Cards & Bookmarks Overrides
    ========================================================================== */
-[data-theme="dark"] .poem-link-badge {
+:is([data-theme="dark"], [data-theme="dark-2"]) .poem-link-badge {
     filter: saturate(0.55);
 }
 
-[data-theme="dark"] .poem-content .poem-line:hover,
-[data-theme="dark"] .poem-content .poem-line.hover
+:is([data-theme="dark"], [data-theme="dark-2"]) .library-error-severity-error { color: #f1aeb5; }
+:is([data-theme="dark"], [data-theme="dark-2"]) .library-error-severity-warning { color: #ffda6a; }
+
+:is([data-theme="dark"], [data-theme="dark-2"]) .poem-content .poem-line:hover,
+:is([data-theme="dark"], [data-theme="dark-2"]) .poem-content .poem-line.hover
 {
     background-color: #293545;
 }
 
-[data-theme="dark"] .poem-content .poem-line.active-bookmark {
+:is([data-theme="dark"], [data-theme="dark-2"]) .poem-content .poem-line.active-bookmark {
     background-color: #303c4e;
     box-shadow: inset 0 0 3px #5d6f87;
 }
 
-[data-theme="dark"] a.view-all {
+:is([data-theme="dark"], [data-theme="dark-2"]) a.view-all {
     color: var(--accent-color) !important;
 }
 
@@ -207,52 +210,52 @@
 /* ==========================================================================
    6. Временная шкала / Timeline Bar Overrides
    ========================================================================== */
-[data-theme="dark"] .timeline-line {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-line {
     background-color: var(--border-color);
 }
 
 /* Столбик года */
-[data-theme="dark"] .timeline-bar {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-bar {
     background-color: #3a4653;
 }
 
-[data-theme="dark"] .timeline-bar-column:hover .timeline-bar {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-bar-column:hover .timeline-bar {
     background-color: color-mix(in srgb, var(--accent-color), #fff 25%);
 }
 
 /* Активный год */
-[data-theme="dark"] .timeline-bar-column.active .timeline-bar {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-bar-column.active .timeline-bar {
     background-color: color-mix(in srgb, var(--accent-color), #000 15%);
 }
 
 /* Прежний вид: неактивная точка */
-[data-theme="dark"] .timeline-dot {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dot {
     background-color: #3a4653;
     border-color: #5a6673;
 }
 
 /* Активная точка */
-[data-theme="dark"] .timeline-dot-wrapper.active .timeline-dot {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dot-wrapper.active .timeline-dot {
     background-color: color-mix(in srgb, var(--accent-color), #000 15%);
     border: 1px solid color-mix(in srgb, var(--accent-color), #fff 20%);
 }
 
 /* Счётчик внутри точки */
-[data-theme="dark"] .timeline-dot-count {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dot-count {
     color: var(--text-muted);
 }
 
-[data-theme="dark"] .timeline-dot-wrapper.active .timeline-dot-count {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dot-wrapper.active .timeline-dot-count {
     color: #151a20;
 }
 
 /* Год под шкалой */
-[data-theme="dark"] .timeline-year-label {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-year-label {
     color: var(--text-muted);
 }
 
 /* Период жизни автора на таймлайне */
-[data-theme="dark"] .timeline-life-range {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-life-range {
     background-color: #253040;
     border: 1px solid #324157;
     border-bottom: none;
@@ -260,24 +263,24 @@
 }
 
 /* Выпадающее меню временной шкалы */
-[data-theme="dark"] .timeline-dropdown-menu {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dropdown-menu {
     background-color: var(--bg-card);
     border-color: var(--border-color);
     box-shadow: 0 8px 20px var(--shadow-color);
 }
 
 /* Заголовок выпадающего меню */
-[data-theme="dark"] .timeline-dropdown-header {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-dropdown-header {
     color: var(--text-muted);
     border-bottom-color: var(--border-color);
 }
 
 /* Ссылки на произведения во временной шкале */
-[data-theme="dark"] .timeline-post-link {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-post-link {
     color: var(--text-main);
 }
 
-[data-theme="dark"] .timeline-post-link:hover {
+:is([data-theme="dark"], [data-theme="dark-2"]) .timeline-post-link:hover {
     background-color: var(--highlight-bg);
     color: var(--accent-color);
 }
@@ -286,104 +289,104 @@
 /* ==========================================================================
    7. Формы, Выпадающие меню и Модальные окна / Forms, Dropdowns & Modals Overrides
    ========================================================================== */
-[data-theme="dark"] .modal-content {
+:is([data-theme="dark"], [data-theme="dark-2"]) .modal-content {
     background-color: var(--bg-card) !important;
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .modal-header,
-[data-theme="dark"] .modal-footer {
+:is([data-theme="dark"], [data-theme="dark-2"]) .modal-header,
+:is([data-theme="dark"], [data-theme="dark-2"]) .modal-footer {
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .modal-footer.bg-light {
+:is([data-theme="dark"], [data-theme="dark-2"]) .modal-footer.bg-light {
     background-color: var(--bg-main) !important;
 }
 
-[data-theme="dark"] .btn-close {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-close {
     filter: invert(1) grayscale(1);
     opacity: 0.7;
 }
 
-[data-theme="dark"] .btn-close:hover {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-close:hover {
     opacity: 1;
 }
 
-[data-theme="dark"] .form-control,
-[data-theme="dark"] .form-select {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-control,
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-select {
     background-color: #202a35 !important;
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .form-control::placeholder {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-control::placeholder {
     color: #687584 !important;
     opacity: 1;
 }
 
-[data-theme="dark"] .form-control:focus,
-[data-theme="dark"] .form-select:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-control:focus,
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-select:focus {
     background-color: #202a35 !important;
     color: var(--text-main) !important;
     border-color: var(--accent-color) !important;
 }
 
-[data-theme="dark"] .input-group-text,
-[data-theme="dark"] .btn-clear-search {
+:is([data-theme="dark"], [data-theme="dark-2"]) .input-group-text,
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-clear-search {
     background-color: #202a35 !important;
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .dropdown-menu {
+:is([data-theme="dark"], [data-theme="dark-2"]) .dropdown-menu {
     background-color: var(--bg-card) !important;
     border-color: var(--border-color) !important;
     box-shadow: 0 8px 24px var(--shadow-color);
 }
 
-[data-theme="dark"] .dropdown-item {
+:is([data-theme="dark"], [data-theme="dark-2"]) .dropdown-item {
     color: var(--text-main) !important;
 }
 
-[data-theme="dark"] .dropdown-item:hover:not(.active),
-[data-theme="dark"] .dropdown-item:focus:not(.active) {
+:is([data-theme="dark"], [data-theme="dark-2"]) .dropdown-item:hover:not(.active),
+:is([data-theme="dark"], [data-theme="dark-2"]) .dropdown-item:focus:not(.active) {
     background-color: var(--highlight-bg) !important;
     color: var(--text-main) !important;
 }
 
-[data-theme="dark"] .dropdown-item.active {
+:is([data-theme="dark"], [data-theme="dark-2"]) .dropdown-item.active {
     background-color: var(--accent-color) !important;
     color: #fff !important;
 }
 
-[data-theme="dark"] .author-search-dropdown {
+:is([data-theme="dark"], [data-theme="dark-2"]) .author-search-dropdown {
     background-color: var(--bg-card) !important;
     color: var(--text-main) !important;
     border-color: var(--border-color) !important;
     box-shadow: 0 8px 24px var(--shadow-color);
 }
 
-[data-theme="dark"] .author-search-dropdown > *:hover {
+:is([data-theme="dark"], [data-theme="dark-2"]) .author-search-dropdown > *:hover {
     background-color: var(--highlight-bg);
 }
 
-[data-theme="dark"] .form-check-input {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-check-input {
     background-color: #202a35;
     border-color: #536171;
 }
 
-[data-theme="dark"] .form-check-input:checked {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-check-input:checked {
     background-color: var(--accent-color);
     border-color: var(--accent-color);
 }
 
-[data-theme="dark"] .form-check-input:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-check-input:focus {
     border-color: var(--accent-color);
     box-shadow: 0 0 0 0.25rem rgba(199, 169, 107, 0.20);
 }
 
-[data-theme="dark"] .form-check-input:not(:checked):hover {
+:is([data-theme="dark"], [data-theme="dark-2"]) .form-check-input:not(:checked):hover {
     border-color: #7c8997;
 }
 
@@ -391,51 +394,142 @@
 /* ==========================================================================
    8. Алерты и Вспомогательные элементы / Alerts & Utilities Overrides
    ========================================================================== */
-[data-theme="dark"] .alert-light {
+:is([data-theme="dark"], [data-theme="dark-2"]) .alert-light {
     background-color: var(--bg-main) !important;
     color: var(--text-muted) !important;
     border-color: var(--border-color) !important;
 }
 
-[data-theme="dark"] .alert {
+:is([data-theme="dark"], [data-theme="dark-2"]) .alert {
     box-shadow: 0 2px 8px var(--shadow-color);
 }
 
-[data-theme="dark"] .badge.bg-secondary {
+:is([data-theme="dark"], [data-theme="dark-2"]) .badge.bg-secondary {
     background-color: #465362 !important;
     color: var(--text-main);
 }
 
-[data-theme="dark"] .btn-scroll-top {
+:is([data-theme="dark"], [data-theme="dark-2"]) .btn-scroll-top {
     background-color: var(--accent-color) !important;
     opacity: 0.3;
 }
 
-[data-theme="dark"] .search-input-wrapper span,
-[data-theme="dark"] .search-input-wrapper button,
-[data-theme="dark"] .search-input-wrapper input {
+:is([data-theme="dark"], [data-theme="dark-2"]) .search-input-wrapper span,
+:is([data-theme="dark"], [data-theme="dark-2"]) .search-input-wrapper button,
+:is([data-theme="dark"], [data-theme="dark-2"]) .search-input-wrapper input {
     background-color: transparent !important;
 }
 
-[data-theme="dark"] .search-input-wrapper .form-control:focus {
+:is([data-theme="dark"], [data-theme="dark-2"]) .search-input-wrapper .form-control:focus {
     background-color: transparent !important;
 }
 
-[data-theme="dark"] .app-header.scrolled {
+:is([data-theme="dark"], [data-theme="dark-2"]) .app-header.scrolled {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
 }
 
-[data-theme="dark"] .paper-bg-parchment,
-[data-theme="dark"] .paper-bg-light {
+:is([data-theme="dark"], [data-theme="dark-2"]) .paper-bg-parchment,
+:is([data-theme="dark"], [data-theme="dark-2"]) .paper-bg-light {
     background-image: none;
 }
 
-[data-theme="dark"] .bookmarks-count-badge {
+:is([data-theme="dark"], [data-theme="dark-2"]) .bookmarks-count-badge {
     color: #8e7b52;
     border: 1px solid #8e7b52;
 }
 
-[data-theme="dark"] .trans {
+:is([data-theme="dark"], [data-theme="dark-2"]) .trans {
     color: rgba(0, 0, 0, 0.7);
     filter: saturate(0.8) sepia(0.3);
+}
+
+
+/* Палитра «Тёмная 2»: тёплый графит и приглушённый оливковый акцент. */
+[data-theme="dark-2"] {
+    --bg-main: #211f1c;
+    --bg-card: #2b2824;
+    --text-main: #e1d9ce;
+    --text-muted: #b0a69a;
+    --accent-color: #b39a68;
+    --accent-hover: #c8b17f;
+    --border-color: #443e35;
+    --highlight-bg: #373229;
+    --quiz-hidden-bg: #514638;
+    --shadow-color: rgba(0, 0, 0, 0.35);
+}
+
+[data-theme="dark-2"] .btn-outline-secondary {
+    color: #d0c6b8;
+    border-color: #62594d;
+}
+
+[data-theme="dark-2"] .btn-outline-secondary:hover,
+[data-theme="dark-2"] .btn-outline-secondary:focus {
+    color: #211f1c;
+    background-color: #d0c6b8;
+    border-color: #d0c6b8;
+}
+
+[data-theme="dark-2"] .btn-check:checked + .btn-outline-secondary {
+    color: #211f1c;
+}
+
+[data-theme="dark-2"] .matched-author,
+[data-theme="dark-2"] .timeline-dot-wrapper.active .timeline-dot-count {
+    color: #211f1c !important;
+}
+
+[data-theme="dark-2"] .poem-content .poem-line:hover,
+[data-theme="dark-2"] .poem-content .poem-line.hover {
+    background-color: #39352d;
+}
+
+[data-theme="dark-2"] .poem-content .poem-line.active-bookmark {
+    background-color: #423b30;
+    box-shadow: inset 0 0 3px #78694c;
+}
+
+[data-theme="dark-2"] .timeline-bar,
+[data-theme="dark-2"] .timeline-dot {
+    background-color: #554d40;
+}
+
+[data-theme="dark-2"] .timeline-dot {
+    border-color: #716552;
+}
+
+[data-theme="dark-2"] .timeline-life-range {
+    background-color: #38332b;
+    border-color: #4b4438;
+}
+
+[data-theme="dark-2"] .form-control,
+[data-theme="dark-2"] .form-select,
+[data-theme="dark-2"] .form-control:focus,
+[data-theme="dark-2"] .form-select:focus,
+[data-theme="dark-2"] .input-group-text,
+[data-theme="dark-2"] .btn-clear-search,
+[data-theme="dark-2"] .form-check-input {
+    background-color: #322e28 !important;
+}
+
+[data-theme="dark-2"] .form-control::placeholder {
+    color: #a1978b !important;
+}
+
+[data-theme="dark-2"] .form-check-input {
+    border-color: #716758;
+}
+
+[data-theme="dark-2"] .form-check-input:not(:checked):hover {
+    border-color: #a99b85;
+}
+
+[data-theme="dark-2"] .badge.bg-secondary {
+    background-color: #554d40 !important;
+}
+
+[data-theme="dark-2"] .bookmarks-count-badge {
+    color: #c3aa76;
+    border-color: #8e7b52;
 }

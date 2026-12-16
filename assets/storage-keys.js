@@ -26,7 +26,7 @@ const STORAGE_KEYS = {
     /** Браузер ранее подключался к JSON-файлу проекта. */
     FILE_SYNC_LINKED: 'poetic_shelf_file_sync_linked',
 
-    /** Тема оформления: значения THEME.DARK / THEME.LIGHT. */
+    /** Тема оформления: значения THEME.DARK / THEME.DARK_2 / THEME.LIGHT / THEME.AUTO. */
     THEME: 'appTheme',
 
     /** Размер шрифта: значения FONT_SIZE.* */
@@ -70,6 +70,9 @@ const STORAGE_KEYS = {
     /** Метка времени последнего изменения данных. */
     LAST_CHANGE: 'lastChangeTimestamp',
 
+    /** Кэш результатов поиска дубликатов для текущей версии библиотеки. */
+    LIBRARY_DUPLICATE_CACHE: 'libraryDuplicateScanCache',
+
     /** Метка времени последнего экспорта (сбрасывает счётчик). */
     LAST_EXPORT: 'lastExportTimestamp',
 
@@ -95,6 +98,7 @@ const STORAGE_KEYS = {
 /** Допустимые значения THEME. */
 const THEME = {
     DARK: 'dark',
+    DARK_2: 'dark-2',
     LIGHT: 'light',
     AUTO: 'auto'
 };

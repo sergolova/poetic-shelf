@@ -612,6 +612,24 @@ body.fullscreen-mode .main-content {
     line-height: 1.2;
 }
 
+.library-error-severity {
+    background-color: var(--bg-main);
+    border: 1px solid currentColor;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    padding: 2px 8px;
+}
+
+.library-error-severity-error { color: #b02a37; }
+.library-error-severity-warning { color: #997404; }
+.library-error-severity-info { color: var(--text-muted); }
+
+.library-error-open {
+    cursor: pointer;
+    font: inherit;
+}
+
 .matched-author {
     background-color: var(--accent-color) !important;
 }

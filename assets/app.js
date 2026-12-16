@@ -568,22 +568,22 @@ class PoemApp {
         const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
         const applyTheme = (theme) => {
-            const isDark = theme === THEME.DARK ||
-                (theme === THEME.AUTO && mediaQuery.matches);
+            const resolvedTheme = theme === THEME.AUTO
+                ? (mediaQuery.matches ? THEME.DARK_2 : THEME.LIGHT)
+                : theme;
+            const isDark = resolvedTheme === THEME.DARK || resolvedTheme === THEME.DARK_2;
 
             if (isDark) {
-                $('body').attr('data-theme', THEME.DARK);
+                $('body').attr('data-theme', resolvedTheme);
                 $themeIcon.text('☀️');
             } else {
                 $('body').removeAttr('data-theme');
                 $themeIcon.text('🌙');
             }
 
-            // Подсвечиваем активный пункт меню
+            // Подсвечиваем выбранный пункт меню, даже если авто выбрал тёмную палитру.
             $themeMenuItems.removeClass('active');
-            const activeValue = theme === THEME.AUTO
-                ? THEME.AUTO
-                : (isDark ? THEME.DARK : THEME.LIGHT);
+            const activeValue = theme === THEME.AUTO ? THEME.AUTO : theme;
             $themeMenuItems.filter(`[data-theme-value="${activeValue}"]`).addClass('active');
         };
 
@@ -1051,45 +1051,51 @@ class PoemApp {
             }
         });
 
-        $(document).on('click', '#findDuplicatesBtn', async (e) => {
-            const storageData = app.store.data;
-            if (!storageData || !storageData.authors || storageData.authors.length === 0) {
-                alert('База данных пуста или не загружена!');
-                return;
-            }
-
-            $('body').css('cursor', 'wait');
+        $(document).on('click', '#validateLibraryBtn', async () => {
             const $overlay = $(`
-        <div id="appLoadingOverlay" style="position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.6); z-index:9999; display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff;">
-            <div style="width: 320px;" class="bg-dark p-4 rounded shadow text-center border border-secondary">
-                <div class="fw-bold mb-1">Поиск дубликатов... </div><span id="dupPercent"></span>
-                <div class="progress mb-1" style="height: 20px;">
-                    <div id="dupProgressBar" class="progress-bar progress-bar-striped progress-bar-animated bg-accent" role="progressbar" style="width: 0"></div>
-                </div>
-            </div>
-        </div>
-    `).appendTo('body');
-            const updateProgress = (percent) => {
-                const clampedPercent = Math.min(100, Math.max(0, percent));
-                $('#dupProgressBar').css('width', `${clampedPercent}%`);
-                $('#dupPercent').text(`${clampedPercent}%`);
-            };
-
+                <div id="libraryCheckOverlay" style="position:fixed; inset:0; background:rgba(0,0,0,.6); z-index:9999; display:flex; align-items:center; justify-content:center; color:#fff;">
+                    <div class="bg-dark p-4 rounded shadow text-center border border-secondary" style="width:320px;">
+                        <div class="fw-bold mb-2">Проверка библиотеки...</div>
+                        <div id="libraryCheckPercent" class="small mb-1">0%</div>
+                        <div class="progress" style="height:18px;"><div id="libraryCheckProgress" class="progress-bar progress-bar-striped progress-bar-animated bg-accent" style="width:0"></div></div>
+                    </div>
+                </div>`).appendTo('body');
+            $('body').css('cursor', 'wait');
             try {
-                const detector = new DuplicateDetector({threshold: 0.90});
-                const results = await detector.detectAsync(storageData, updateProgress);
-                const modalEl = document.getElementById('duplicatesModal');
-                const modal = new bootstrap.Modal(modalEl);
-
-                detector.renderDuplicateResults(results);
-                modal.show();
+                this.libraryErrorScanner = new LibraryErrorScanner();
+                this.libraryErrorIssues = await this.libraryErrorScanner.scanAsync(this.store.data, percent => {
+                    const value = Math.min(100, Math.max(0, percent));
+                    $('#libraryCheckProgress').css('width', `${value}%`);
+                    $('#libraryCheckPercent').text(`${value}%`);
+                });
+                this.libraryErrorScanner.renderResults(this.libraryErrorIssues);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('libraryErrorsModal')).show();
             } catch (err) {
-                console.error('Ошибка при поиске дубликатов:', err);
-                alert('Произошла ошибка при обработке данных.');
+                console.error('Ошибка при проверке библиотеки:', err);
+                alert('Не удалось проверить библиотеку. Подробности доступны в консоли.');
             } finally {
                 $overlay.remove();
                 $('body').css('cursor', 'default');
             }
+        });
+
+        $(document).on('click', '.library-error-filter', (e) => {
+            const category = e.currentTarget.getAttribute('data-category') || 'all';
+            this.libraryErrorScanner?.renderResults(this.libraryErrorIssues || [], category);
+        });
+
+        $(document).on('click', '.library-error-open', (e) => {
+            const authorId = e.currentTarget.getAttribute('data-author-id');
+            const postId = e.currentTarget.getAttribute('data-post-id');
+            const author = this.store.data.authors.find(item => item.id === authorId);
+            if (!author) return;
+            const post = postId ? (author.posts || []).find(item => item.id === postId) : null;
+            const modalElement = document.getElementById('libraryErrorsModal');
+            modalElement.addEventListener('hidden.bs.modal', () => {
+                if (post) this.ui.openPostModal({ ...post, authorId: author.id }, author.id, this.store.data.authors);
+                else this.ui.openAuthorModal(author);
+            }, { once: true });
+            bootstrap.Modal.getOrCreateInstance(modalElement).hide();
         });
 
         // Меню закладок и навигация по произведениям из дропдауна
