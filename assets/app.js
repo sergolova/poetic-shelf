@@ -28,6 +28,35 @@ class PoemApp {
         this.pendingLibraryImport = null;
         this.libraryTransferMode = null;
         this.libraryTransferModal = null;
+        this.postValidationModal = new bootstrap.Modal(document.getElementById('postValidationModal'));
+    }
+
+    /** Показывает предупреждения и возвращает выбор пользователя. */
+    async showPostValidationWarnings(warnings) {
+        $('#postValidationWarningList').html(warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join(''));
+        const postModalElement = document.getElementById('postModal');
+        if (postModalElement.classList.contains('show')) {
+            await new Promise(resolve => {
+                postModalElement.addEventListener('hidden.bs.modal', resolve, { once: true });
+                this.ui.closePostModal();
+            });
+        }
+
+        return new Promise(resolve => {
+            const modalElement = document.getElementById('postValidationModal');
+            const finish = (shouldContinue) => {
+                $('#postValidationReturnBtn, #postValidationIgnoreBtn').off('click.post-validation');
+                modalElement.addEventListener('hidden.bs.modal', () => {
+                    if (!shouldContinue) this.ui.postModal.show();
+                    resolve(shouldContinue);
+                }, { once: true });
+                this.postValidationModal.hide();
+            };
+
+            $('#postValidationReturnBtn').on('click.post-validation', () => finish(false));
+            $('#postValidationIgnoreBtn').on('click.post-validation', () => finish(true));
+            this.postValidationModal.show();
+        });
     }
 
     /**
@@ -1523,6 +1552,27 @@ class PoemApp {
 
         $('#addLinkRowBtn').on('click', () => this.ui.addLinkRow('', '', true));
         $(document).on('click', '.remove-link-btn', (e) => $(e.currentTarget).closest('.link-row').remove());
+        $('#addFootnoteRowBtn').on('click', () => {
+            const usedNumbers = $('#footnotesListContainer .footnote-number-input').map((_, el) => Number($(el).val())).get();
+            let nextNumber = 1;
+            while (usedNumbers.includes(nextNumber)) nextNumber++;
+            this.ui.addFootnoteRow(String(nextNumber), '', true);
+        });
+        $(document).on('click', '.remove-footnote-btn', (e) => $(e.currentTarget).closest('.footnote-row').remove());
+        $(document).on('click', '.poem-footnote-ref, .poem-footnote-backref', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const card = e.currentTarget.closest('.poem-card');
+            const targetId = e.currentTarget.getAttribute('data-footnote-target');
+            if (!card || !targetId) return;
+
+            const target = Array.from(card.querySelectorAll('[id]')).find(element => element.id === targetId);
+            if (!target) return;
+
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('footnote-target-active');
+            window.setTimeout(() => target.classList.remove('footnote-target-active'), 1400);
+        });
         $(document).on('click', '.copy-poem-link-btn', async (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -1629,7 +1679,7 @@ class PoemApp {
         });
 
         // Сохранение формы произведения
-        $('#postForm').on('submit', (e) => {
+        $('#postForm').on('submit', async (e) => {
             e.preventDefault();
             const isHtml = $('#useHtmlToggle').is(':checked');
             const contentText = $('#postContent').val().trim();
@@ -1659,11 +1709,57 @@ class PoemApp {
                 if (url) links.push({title: $(el).find('.link-title-input').val().trim(), url});
             });
 
+            const footnotes = {};
+            let invalidFootnote = false;
+            $('#footnotesListContainer .footnote-row').each((_, el) => {
+                const number = $(el).find('.footnote-number-input').val().trim();
+                const text = $(el).find('.footnote-text-input').val().trim();
+                if (!number && !text) return;
+                if (!/^\d+$/.test(number) || Number(number) < 1 || !text || Object.hasOwn(footnotes, String(Number(number)))) {
+                    invalidFootnote = true;
+                    return false;
+                }
+                footnotes[String(Number(number))] = text;
+            });
+            if (invalidFootnote) {
+                alert('У каждой сноски должен быть уникальный положительный номер и текст.');
+                return;
+            }
+
+            const contentForFootnotes = isHtml
+                ? new DOMParser().parseFromString(contentHtml, 'text/html').body.textContent || ''
+                : contentText;
+            const referencedFootnotes = new Set(
+                Array.from(contentForFootnotes.matchAll(/\[(\d+)\]/g), match => match[1])
+            );
+            const definedFootnotes = new Set(Object.keys(footnotes));
+            const warnings = [];
+            for (const number of referencedFootnotes) {
+                if (!definedFootnotes.has(number)) warnings.push(`В тексте есть [${number}], но сноска №${number} не создана.`);
+            }
+            for (const number of definedFootnotes) {
+                if (!referencedFootnotes.has(number)) warnings.push(`Сноска №${number} не используется в тексте.`);
+            }
+
+            const selectedAuthor = this.store.getAuthorById(authorId);
+            const year = yearRaw ? parseInt(yearRaw, 10) : null;
+            if (year && selectedAuthor) {
+                const birthYear = Number(selectedAuthor.birthYear) || null;
+                const deathYear = Number(selectedAuthor.deathYear) || null;
+                if (birthYear && year < birthYear) warnings.push(`Год написания (${year}) раньше года рождения автора (${birthYear}).`);
+                if (deathYear && year > deathYear) warnings.push(`Год написания (${year}) позже года смерти автора (${deathYear}).`);
+            }
+
+            if (warnings.length && !await this.showPostValidationWarnings(warnings)) {
+                return;
+            }
+
             const postData = {
                 id: $('#postId').val() || null,
                 title,
-                year: yearRaw ? parseInt(yearRaw, 10) : null,
+                year,
                 note: $('#postNote').val().trim(),
+                footnotes,
                 links,
                 content: isHtml ? '' : contentText,
                 contentHtml: isHtml ? contentHtml : ''

@@ -434,11 +434,13 @@ class PoemUI {
         }
         const translation = detectTranslationPattern(detectText);
         const isParallel = translation.isTranslation && localStorage.getItem(STORAGE_KEYS.COLUMNS) === COLUMNS.PARALLEL;
+        const footnotePrefix = `poem-${author.id}-${post.id}-footnote`;
+        const footnoteReferences = {};
 
         // Форматирует одну строку с учётом перевода
         const formatLine = (line, idx, dataIndex = null) => {
             if (!line.trim()) return '';
-            const processed = query ? this.highlightText(line, query) : line;
+            const processed = linkFootnoteMarkers(query ? this.highlightText(line, query) : line);
             const extraClass = translation.isTranslation && translation.lineTypes[idx] === 'translate'
                 ? ' poem-line--translation' : ' poem-line--original';
             return `<span class="poem-line${extraClass}" data-line-index="${dataIndex !== null ? dataIndex : idx}">${processed}</span>`;
@@ -449,6 +451,18 @@ class PoemUI {
             if (!text) return '';
             return text.split('\n').map((line, idx) => formatLine(line, idx)).join('\n');
         };
+
+        // Связывает маркеры [n] с одноимёнными сносками. Для plain text
+        // содержимое уже экранировано; HTML произведений обрабатывается ниже.
+        const linkFootnoteMarkers = (html) => html.replace(/\[(\d+)\]/g, (marker, number) => {
+            const footnote = post.footnotes?.[number];
+            if (!footnote) return marker;
+            const refs = footnoteReferences[number] || (footnoteReferences[number] = []);
+            const refId = `${footnotePrefix}-ref-${number}-${refs.length + 1}`;
+            refs.push(refId);
+            const targetId = `${footnotePrefix}-${number}`;
+            return `<sup><a id="${escapeHtml(refId)}" class="poem-footnote-ref" href="#${escapeHtml(targetId)}" data-footnote-target="${escapeHtml(targetId)}" title="${escapeHtml(footnote)}" aria-label="Сноска ${number}">[${number}]</a></sup>`;
+        });
 
         // Параллельный режим: оригинал слева, перевод справа
         const buildParallelColumns = (text) => {
@@ -494,6 +508,14 @@ class PoemUI {
         const displayTitle = fullTitle.length > 100 ? `${fullTitle.slice(0, 99).trimEnd()}…` : fullTitle;
         const titleHtml = query ? this.highlightText(escapeHtml(displayTitle), query) : escapeHtml(displayTitle);
         const noteHtml = (post.note && query) ? this.highlightText(escapeHtml(post.note), query) : escapeHtml(post.note);
+        const footnotesHtml = Object.entries(post.footnotes || {}).map(([number, text]) => {
+            const footnoteId = `${footnotePrefix}-${number}`;
+            const firstReference = footnoteReferences[number]?.[0];
+            const numberHtml = firstReference
+                ? `<a class="poem-footnote-backref" href="#${escapeHtml(firstReference)}" data-footnote-target="${escapeHtml(firstReference)}" aria-label="Вернуться к маркеру сноски ${number}">${escapeHtml(number)}.</a>`
+                : `<span class="poem-footnote-number">${escapeHtml(number)}.</span>`;
+            return `<li id="${escapeHtml(footnoteId)}">${numberHtml} ${query ? this.highlightText(escapeHtml(text), query) : escapeHtml(text)}</li>`;
+        }).join('');
         const isYoutube = (url) => /(youtube\.com|youtu\.be)/i.test(url);
         const postMatch = query && isPostMatch(post, query);
         const writtenYears = (author?.birthYear && post.year) ? post.year - author.birthYear : '';
@@ -542,6 +564,7 @@ class PoemUI {
             </div>
           </div>
           ${bodyHtml}
+          ${footnotesHtml ? `<ol class="poem-footnotes" aria-label="Сноски">${footnotesHtml}</ol>` : ''}
           ${post.note ? `<div class="poem-note-box mt-4"><span class="note-icon">💡</span> <pre class="poem-note-content">${noteHtml}</pre></div>` : ''}
           ${linksHtml}
         </div>
@@ -684,6 +707,7 @@ class PoemUI {
         $('#postAuthorId').val('');
         $('#postAuthorSearch').val('');
         $('#linksListContainer').empty();
+        $('#footnotesListContainer').empty();
         $('#authorSearchDropdown').addClass('d-none').empty();
 
         if (post) {
@@ -714,6 +738,7 @@ class PoemUI {
             }
 
             (post.links || []).forEach(l => this.addLinkRow(l.title, l.url));
+            Object.entries(post.footnotes || {}).forEach(([number, text]) => this.addFootnoteRow(number, text));
             $('#deletePostBtn').removeClass('d-none');
         } else {
             $('#postModalLabel').text('Добавить произведение');
@@ -791,6 +816,17 @@ class PoemUI {
         if (focusUrl) {
             $('#linksListContainer .link-row:last .link-url-input').focus();
         }
+    }
+
+    /** Добавляет редактируемую сноску в форму произведения. */
+    addFootnoteRow(number = '', text = '', focusText = false) {
+        $('#footnotesListContainer').append(`
+      <div class="footnote-row d-flex gap-2 align-items-start">
+        <input type="number" min="1" step="1" class="form-control form-control-sm footnote-number-input" placeholder="№" value="${escapeHtml(number)}" aria-label="Номер сноски" style="max-width: 90px;">
+        <textarea class="form-control form-control-sm footnote-text-input" rows="2" placeholder="Текст сноски" aria-label="Текст сноски">${escapeHtml(text)}</textarea>
+        <button type="button" class="btn btn-outline-danger btn-sm remove-footnote-btn" aria-label="Удалить сноску">✕</button>
+      </div>`);
+        if (focusText) $('#footnotesListContainer .footnote-row:last .footnote-text-input').trigger('focus');
     }
 
 

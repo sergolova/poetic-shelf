@@ -493,6 +493,16 @@
                             </div>
                         </div>
 
+                        <!-- Сноски -->
+                        <div class="col-12 mt-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <label class="form-label small fw-bold text-muted mb-0">Сноски</label>
+                                <button type="button" class="btn btn-sm btn-outline-secondary rounded-pill py-0 px-2" id="addFootnoteRowBtn" style="font-size: 0.8rem;">
+                                    <span style="color: #888888; font-size: 16px;">✚ </span> Сноска</button>
+                            </div>
+                            <div id="footnotesListContainer" class="d-flex flex-column gap-2"></div>
+                        </div>
+
                         <!-- Заметка / Исторический контекст -->
                         <div class="col-12 mt-3">
                             <label for="postNote" class="form-label small fw-bold text-muted mb-1">💡 Заметка / Контекст</label>
@@ -581,6 +591,25 @@
             </div>
             <div class="modal-footer border-top py-2 px-4">
                 <button type="button" class="btn btn-accent btn-sm rounded-pill px-4" data-bs-dismiss="modal">Понятно</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Диалог предупреждений перед сохранением произведения -->
+<div class="modal fade" id="postValidationModal" tabindex="-1" aria-labelledby="postValidationModalLabel" aria-hidden="true" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom py-3">
+                <h5 class="modal-title font-display fw-bold mb-0" id="postValidationModalLabel">Проверьте произведение</h5>
+            </div>
+            <div class="modal-body">
+                <p>Найдены несоответствия:</p>
+                <ul id="postValidationWarningList" class="mb-0"></ul>
+            </div>
+            <div class="modal-footer border-top py-2 px-4">
+                <button type="button" class="btn btn-outline-secondary btn-sm" id="postValidationReturnBtn">Вернуться к редактированию</button>
+                <button type="button" class="btn btn-accent btn-sm" id="postValidationIgnoreBtn">Игнорировать и продолжить</button>
             </div>
         </div>
     </div>

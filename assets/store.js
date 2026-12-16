@@ -164,10 +164,31 @@ class PoemStore {
             ? { authors: value }
             : (value?.data && !Array.isArray(value.authors) ? value.data : value);
         if (!candidate || !Array.isArray(candidate.authors)) return null;
+        for (const author of candidate.authors) {
+            for (const post of author.posts || []) this.migratePostFootnotes(post);
+        }
         return {
             ...(candidate.meta && typeof candidate.meta === 'object' ? { meta: candidate.meta } : {}),
             authors: candidate.authors
         };
+    }
+
+    /** Переносит нумерованные строки старой заметки в отдельные сноски. */
+    migratePostFootnotes(post) {
+        if (!post || typeof post.note !== 'string' || post.footnotes) return false;
+        const footnotes = {};
+        const remaining = [];
+        for (const line of post.note.split(/\r?\n/)) {
+            // Четырёхзначные диапазоны лет (например, 1592 - 1599) остаются заметками.
+            const match = line.match(/^\s*(\d{1,3})\s*(?:[.．:—–-]\s*|\s+)(\S.*)$/);
+            const dateLike = match && /^(?:(?:январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр|січн|лют|берез|квіт|трав|черв|лип|серп|верес|жовт|листопад|грудн)\w*|\d{1,2}\.\d{1,2})/i.test(match[2].trim());
+            if (match && !dateLike) footnotes[match[1]] = match[2].trim();
+            else remaining.push(line);
+        }
+        if (!Object.keys(footnotes).length) return false;
+        post.footnotes = footnotes;
+        post.note = remaining.join('\n').trim();
+        return true;
     }
 
     /** Читает библиотеку из прежнего браузерного хранилища. */
@@ -768,7 +789,7 @@ class PoemStore {
      * @param {string} html
      * @returns {string}
      */
-    formatEpubHtml(html) {
+    formatEpubHtml(html, footnoteOptions = null) {
         const document = new DOMParser().parseFromString(html, 'text/html');
         const allowedTags = new Set([
             'p', 'div', 'br', 'blockquote', 'ul', 'ol', 'li',
@@ -776,7 +797,10 @@ class PoemStore {
         ]);
 
         const serializeNode = (node) => {
-            if (node.nodeType === Node.TEXT_NODE) return escapeHtml(node.nodeValue || '');
+            if (node.nodeType === Node.TEXT_NODE) {
+                const text = escapeHtml(node.nodeValue || '');
+                return footnoteOptions ? this.formatEpubFootnoteMarkers(text, footnoteOptions) : text;
+            }
             if (node.nodeType !== Node.ELEMENT_NODE) return '';
 
             const tagName = node.tagName.toLowerCase();
@@ -787,6 +811,20 @@ class PoemStore {
         };
 
         return Array.from(document.body.childNodes, serializeNode).join('');
+    }
+
+    /** Связывает маркеры произведения со сносками в XHTML EPUB. */
+    formatEpubFootnoteMarkers(escapedText, options) {
+        const { postId, footnotes, references } = options;
+        return escapedText.replace(/\[(\d+)\]/g, (marker, number) => {
+            const footnote = footnotes?.[number];
+            if (!footnote) return marker;
+            const ids = references[number] || (references[number] = []);
+            const refId = `epub-footnote-ref-${postId}-${number}-${ids.length + 1}`;
+            const targetId = `epub-footnote-${postId}-${number}`;
+            ids.push(refId);
+            return `<a id="${escapeHtml(refId)}" href="#${escapeHtml(targetId)}" title="${escapeHtml(footnote)}">[${number}]</a>`;
+        });
     }
 
     async cropImageToCircle(base64Data) {
@@ -959,19 +997,30 @@ class PoemStore {
 
             (author.posts || []).forEach((post, pIdx) => {
                 const postId   = `post_${aIdx}_${pIdx}`;
+                const footnoteReferences = {};
+                const footnoteOptions = { postId, footnotes: post.footnotes || {}, references: footnoteReferences };
                 let postBody;
 
                 if (post.contentHtml) {
-                    postBody = this.formatEpubHtml(post.contentHtml);
+                    postBody = this.formatEpubHtml(post.contentHtml, footnoteOptions);
                 } else {
                     postBody = post.content || '';
                 }
 
                 if (postBody && !post.contentHtml) {
                     postBody = postBody.split(/\n\s*\n/).map(stanza =>
-                        `<div class="stanza">${stanza.trim().split(/\n/).map(l => `<span class="line">${escapeHtml(l)}</span>`).join('')}</div>`
+                        `<div class="stanza">${stanza.trim().split(/\n/).map(l => `<span class="line">${this.formatEpubFootnoteMarkers(escapeHtml(l), footnoteOptions)}</span>`).join('')}</div>`
                     ).join('\n');
                 }
+
+                const footnotesHtml = Object.entries(post.footnotes || {}).map(([number, text]) => {
+                    const targetId = `epub-footnote-${postId}-${number}`;
+                    const firstReference = footnoteReferences[number]?.[0];
+                    const numberHtml = firstReference
+                        ? `<a href="#${escapeHtml(firstReference)}">${escapeHtml(number)}.</a>`
+                        : `${escapeHtml(number)}.`;
+                    return `<p id="${escapeHtml(targetId)}"><strong>${numberHtml}</strong> ${escapeHtml(text)}</p>`;
+                }).join('');
 
                 const postFileName = `${postId}.html`;
                 oebps.file(postFileName, `<?xml version="1.0" encoding="utf-8"?>
@@ -989,11 +1038,14 @@ class PoemStore {
     .content p { margin: 0 0 1em; }
     .content blockquote { margin: 1em 2em; }
     .content ul, .content ol { margin: 1em 0; padding-left: 2em; }
+    .footnotes { margin-top: 1.5em; padding-top: .75em; border-top: 1px solid #aaa; font-size: .9em; }
+    .footnotes p { margin: 0 0 .6em; }
   </style>
 </head>
 <body>
   <h2>${escapeHtml(post.title)}</h2>
   <div class="content">${postBody}</div>
+  ${footnotesHtml ? `<div class="footnotes">${footnotesHtml}</div>` : ''}
   ${(post.year && (!post.note || !post.note.includes(String(post.year)))) ? `<p class="p_year">${post.year}</p>` : ''}
   ${post.note ? `<p class="note">${escapeHtml(post.note)}</p>` : ''}
 </body>

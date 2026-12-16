@@ -924,6 +924,29 @@ a.view-all {
     display: inline;
 }
 
+.poem-footnote-ref {
+    color: var(--accent-color, #8a5a35);
+    font-family: var(--font-heading, Georgia, serif);
+    /*font-size: 0.8em;*/
+    text-decoration: none;
+    /*border-bottom: 1px dotted currentColor;*/
+}
+
+.poem-footnote-ref:hover { color: var(--accent-hover, #684126); }
+
+.poem-footnotes {
+    margin: 1rem 0 0;
+    padding: 0 0 0 1.7rem;
+    color: var(--text-secondary, #666);
+    font-size: .92em;
+    list-style: none;
+}
+
+.poem-footnotes li { padding: .2rem 0 .2rem .25rem; }
+.poem-footnote-number { font-weight: 700; }
+.poem-footnote-backref { color: var(--accent-color, #8a5a35); text-decoration: none; font-weight: 700; }
+.footnote-target-active { background-color: rgba(190, 145, 75, .2); border-radius: 3px; }
+
 /* Ссылки-источники */
 .poem-link-item {
     display: inline-flex;
