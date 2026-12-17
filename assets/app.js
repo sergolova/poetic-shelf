@@ -112,6 +112,10 @@ class PoemApp {
         // наведение на каждый контейнер: карточки произведений перерисовываются
         // при каждом refresh, и обработчики пришлось бы вешать заново.
         $(document).on('mouseenter focusin', '.link-tooltip-container', (e) => this.ui.loadYouTubeThumbnails(e));
+        $(document).on('click', '.poem-link-badge[data-yt-id], .link-yt-player-close', (e) => {
+            e.preventDefault();
+            this.ui.toggleYouTubePlayer(e.currentTarget);
+        });
 
         this.bindEvents();
         this.refresh(true);

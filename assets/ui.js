@@ -516,7 +516,6 @@ class PoemUI {
                 : `<span class="poem-footnote-number">${escapeHtml(number)}.</span>`;
             return `<li id="${escapeHtml(footnoteId)}">${numberHtml} ${query ? this.highlightText(escapeHtml(text), query) : escapeHtml(text)}</li>`;
         }).join('');
-        const isYoutube = (url) => /(youtube\.com|youtu\.be)/i.test(url);
         const postMatch = query && isPostMatch(post, query);
         const writtenYears = (author?.birthYear && post.year) ? post.year - author.birthYear : '';
         const yearsWord = writtenYears ? this.getAgeWord(writtenYears) : '';
@@ -527,8 +526,8 @@ class PoemUI {
             ? `<div class="poem-links d-flex align-items-center gap-2 flex-wrap pt-2 border-top mt-3">
          <small class="text-muted fw-bold"></small>
          ${post.links.map(l => {
-                const icon = isYoutube(l.url) ? '▶️' : '🔗';
                 const ytId = this.getYouTubeId(l.url);
+                const icon = ytId ? '▶️' : '🔗';
                 let displayUrl = l.url;
                 try {
                     displayUrl = decodeURIComponent(l.url);
@@ -542,11 +541,11 @@ class PoemUI {
                 // loadYouTubeThumbnails() по наведению; без сети элемент
                 // тихо исчезает (см. onerror в ui.js).
                 const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-thumb="https://i.ytimg.com/vi/${ytId}/hqdefault.jpg"></span>` : '';
-                return `<span class="poem-link-item link-tooltip-container position-relative">
-                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge">${icon} ${escapeHtml(l.title || displayUrl)} ↗</a>
+                return `<div class="poem-link-item link-tooltip-container position-relative">
+                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge"${ytId ? ` data-yt-id="${ytId}" aria-expanded="false"` : ''}>${icon} ${escapeHtml(l.title || displayUrl)}${ytId ? '' : ' ↗'}</a>
                  <button type="button" class="copy-poem-link-btn" data-url="${escapeHtml(l.url)}" title="Скопировать ссылку" aria-label="Скопировать ссылку">⧉</button>
                  ${thumb}
-               </span>`;
+               </div>`;
             }).join('')}
        </div>` : '';
 
@@ -983,8 +982,67 @@ class PoemUI {
      */
     getYouTubeId(url) {
         if (!url) return null;
-        const match = url.match(/^.*(youtu\.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/);
-        return (match && match[2].length === 11) ? match[2] : null;
+        try {
+            const parsed = new URL(url);
+            const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+            let id = null;
+            if (host === 'youtu.be') {
+                id = parsed.pathname.split('/').filter(Boolean)[0];
+            } else if (['youtube.com', 'm.youtube.com', 'music.youtube.com', 'youtube-nocookie.com'].includes(host)) {
+                id = parsed.searchParams.get('v');
+                if (!id) id = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([^/]+)/)?.[1] || null;
+            }
+            return id && /^[\w-]{11}$/.test(id) ? id : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    /**
+     * Показывает или закрывает встроенный плеер YouTube.
+     * @param {HTMLElement} target - Ссылка или кнопка закрытия.
+     */
+    toggleYouTubePlayer(target) {
+        const linkItem = target.closest('.poem-link-item');
+        if (!linkItem) return;
+
+        const existingPlayer = linkItem.querySelector('.link-yt-player');
+        if (existingPlayer) {
+            existingPlayer.remove();
+            const link = linkItem.querySelector('.poem-link-badge');
+            if (link) link.setAttribute('aria-expanded', 'false');
+            return;
+        }
+
+        const link = linkItem.querySelector('.poem-link-badge[data-yt-id]');
+        const videoId = link?.dataset.ytId;
+        if (!videoId || !/^[\w-]{11}$/.test(videoId)) return;
+
+        linkItem.querySelector('.link-yt-tooltip')?.remove();
+        const player = document.createElement('div');
+        player.className = 'link-yt-player';
+        const iframe = document.createElement('iframe');
+        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&loop=1&playlist=${videoId}&cc_load_policy=0`;
+        iframe.title = `YouTube: ${link.textContent.trim()}`;
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.allowFullscreen = true;
+        player.appendChild(iframe);
+        const closeButton = document.createElement('button');
+        closeButton.type = 'button';
+        closeButton.className = 'link-yt-player-close';
+        closeButton.setAttribute('aria-label', 'Закрыть плеер');
+        closeButton.textContent = 'Закрыть видео';
+        player.appendChild(closeButton);
+        const externalLink = document.createElement('a');
+        externalLink.className = 'link-yt-open-external';
+        externalLink.href = link.href;
+        externalLink.target = '_blank';
+        externalLink.rel = 'noopener noreferrer';
+        externalLink.textContent = 'Открыть на YouTube ↗';
+        player.appendChild(externalLink);
+        linkItem.appendChild(player);
+        link.setAttribute('aria-expanded', 'true');
     }
 
     /**

@@ -969,8 +969,40 @@ a.view-all {
 .poem-link-item {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     min-width: 0;
     max-width: 100%;
+}
+
+.link-yt-player {
+    flex: 1 1 100%;
+    width: min(560px, calc(100vw - 3rem));
+    margin-top: 0.5rem;
+}
+
+.link-yt-player iframe {
+    display: block;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    border: 0;
+    border-radius: 8px;
+    background: #000;
+}
+
+.link-yt-player-close {
+    margin-top: 0.35rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    font-size: 0.75rem;
+}
+
+.link-yt-open-external {
+    margin: 0.35rem 0 0 0.5rem;
+    color: var(--accent-color);
+    font-size: 0.75rem;
 }
 
 .poem-link-badge {
