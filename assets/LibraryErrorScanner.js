@@ -145,7 +145,7 @@ class LibraryErrorScanner {
                     }
                 }
 
-                this.scanFootnotes(post, postText, author, addIssue);
+                this.scanFootnotes(post, `${post.epigraph || ''}\n${postText}`, author, addIssue);
                 this.scanLinksAndTags(post, author, addIssue);
 
                 if (typeof post.bookmarked !== 'undefined' && typeof post.bookmarked !== 'boolean') {
@@ -296,12 +296,12 @@ class LibraryErrorScanner {
 
         for (const number of markers) {
             if (!validNumbers.has(number)) {
-                addIssue('error', 'footnotes', 'footnote-target-missing', `В тексте есть маркер [${number}], но соответствующая сноска не создана.`, author, post);
+                addIssue('error', 'footnotes', 'footnote-target-missing', `В тексте или эпиграфе есть маркер [${number}], но соответствующая сноска не создана.`, author, post);
             }
         }
         for (const number of validNumbers) {
             if (!markers.has(number)) {
-                addIssue('warning', 'footnotes', 'footnote-unused', `Сноска [${number}] не используется в тексте произведения.`, author, post);
+                addIssue('warning', 'footnotes', 'footnote-unused', `Сноска [${number}] не используется в тексте или эпиграфе произведения.`, author, post);
             }
         }
     }

@@ -255,6 +255,7 @@ const TOOLS = [
                 content: { type: 'string', description: 'Простой текст произведения' },
                 content_html: { type: 'string', description: 'HTML-разметка, если произведение в HTML-режиме' },
                 year: { type: 'integer' },
+                epigraph: { type: 'string', description: 'Необязательный эпиграф перед текстом произведения' },
                 note: { type: 'string', description: 'Заметка или контекст' },
                 tags: { type: 'array', items: { type: 'string' } },
                 links: {
@@ -289,7 +290,7 @@ const TOOLS = [
     },
     {
         name: 'update_poem',
-        description: 'Обновляет произведение: текст, HTML, название, год, заметку, ссылки и теги. '
+        description: 'Обновляет произведение: текст, HTML, название, год, эпиграф, заметки, ссылки и теги. '
             + 'Передача content без content_html переводит произведение в простой текст.',
         inputSchema: {
             type: 'object',
@@ -299,6 +300,7 @@ const TOOLS = [
                 content: { type: 'string', description: 'Простой текст; очищает content_html' },
                 content_html: { type: 'string', description: 'HTML-разметка; пустая строка очищает её' },
                 year: { type: ['integer', 'null'] },
+                epigraph: { type: 'string' },
                 note: { type: 'string' },
                 tags: { type: 'array', items: { type: 'string' }, description: 'Полный новый список тегов' },
                 links: {
@@ -705,6 +707,7 @@ async function toolAddPoem({ library, args }) {
         title,
         content: '',
         year: hasOwn(args, 'year') ? normalizeYear(args.year, 'year') : null,
+        epigraph: String(args.epigraph ?? ''),
         note: String(args.note ?? ''),
         links: hasOwn(args, 'links') ? normalizeLinks(args.links) : []
     };
@@ -757,7 +760,7 @@ async function toolUpdateAuthor({ library, args }) {
 
 async function toolUpdatePoem({ library, args }) {
     const { author, post } = requirePost(library, args.post_id);
-    const fields = ['title', 'content', 'content_html', 'year', 'note', 'links', 'tags'];
+    const fields = ['title', 'content', 'content_html', 'year', 'epigraph', 'note', 'links', 'tags'];
     const updated = fields.filter(field => hasOwn(args, field));
 
     if (updated.length === 0) {
@@ -787,6 +790,7 @@ async function toolUpdatePoem({ library, args }) {
 
     if (hasOwn(args, 'title')) post.title = String(args.title ?? '');
     if (hasOwn(args, 'year')) post.year = normalizeYear(args.year, 'year');
+    if (hasOwn(args, 'epigraph')) post.epigraph = String(args.epigraph ?? '');
     if (hasOwn(args, 'note')) post.note = String(args.note ?? '');
     if (hasOwn(args, 'links')) post.links = normalizeLinks(args.links);
     if (hasOwn(args, 'tags')) {

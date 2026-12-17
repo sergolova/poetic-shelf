@@ -69,6 +69,7 @@
   title,
   content,                        // plain text (если не HTML)
   contentHtml,                    // HTML разметка (если включён HTML-режим)
+  epigraph,                       // необязательный эпиграф перед текстом
   year,                           // number | null
   note,                           // заметка/контекст
   links: [{ title, url }],        // внешние ссылки
@@ -172,7 +173,7 @@ $(document).ready(() => {
 * `update_poem` с аргументом `content` переводит произведение в простой текст и удаляет `contentHtml`, потому что интерфейс показывает `contentHtml` раньше `content`.
 * `content_html` заполняет HTML-версию и, если `content` не передан, выводит простой текст из разметки.
 * `append_translation` отказывается работать с HTML-произведением (ошибка 409): перевод нужно добавлять через `content_html`.
-* `search_poems` и `validate_library` учитывают `contentHtml` и `note`, как и браузерный `isPostMatch()`.
+* `search_poems` учитывает `contentHtml`, `epigraph` и `note`, как и браузерный `isPostMatch()`; `validate_library` проверяет непустой текст в `content` или `contentHtml`.
 
 ### Бэкапы и мета-данные:
 * MCP-сервер сначала загружает `poetic_shelf_data.json`, а если он повреждён или отсутствует — `poetic_shelf_data.previous.json`, затем самый свежий исправный `poetic_shelf_backup_YYYY-MM-DD.json`.

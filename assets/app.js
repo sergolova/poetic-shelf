@@ -1568,6 +1568,14 @@ class PoemApp {
             while (usedNumbers.includes(nextNumber)) nextNumber++;
             this.ui.addFootnoteRow(String(nextNumber), '', true);
         });
+        $(document).on('click', '.post-optional-toggle', (e) => {
+            const $button = $(e.currentTarget);
+            const target = $button.data('target');
+            const $section = $(target);
+            const expanded = $section.hasClass('d-none');
+            $section.toggleClass('d-none', !expanded);
+            $button.attr('aria-expanded', String(expanded)).find('.optional-toggle-icon').text(expanded ? '－' : '＋');
+        });
         $(document).on('click', '.remove-footnote-btn', (e) => $(e.currentTarget).closest('.footnote-row').remove());
         $(document).on('click', '.poem-footnote-ref, .poem-footnote-backref', (e) => {
             e.preventDefault();
@@ -1739,16 +1747,17 @@ class PoemApp {
             const contentForFootnotes = isHtml
                 ? new DOMParser().parseFromString(contentHtml, 'text/html').body.textContent || ''
                 : contentText;
+            const epigraph = $('#postEpigraph').val().trim();
             const referencedFootnotes = new Set(
-                Array.from(contentForFootnotes.matchAll(/\[(\d+)\]/g), match => match[1])
+                Array.from(`${epigraph}\n${contentForFootnotes}`.matchAll(/\[(\d+)\]/g), match => match[1])
             );
             const definedFootnotes = new Set(Object.keys(footnotes));
             const warnings = [];
             for (const number of referencedFootnotes) {
-                if (!definedFootnotes.has(number)) warnings.push(`В тексте есть [${number}], но сноска №${number} не создана.`);
+                if (!definedFootnotes.has(number)) warnings.push(`В тексте или эпиграфе есть [${number}], но сноска №${number} не создана.`);
             }
             for (const number of definedFootnotes) {
-                if (!referencedFootnotes.has(number)) warnings.push(`Сноска №${number} не используется в тексте.`);
+                if (!referencedFootnotes.has(number)) warnings.push(`Сноска №${number} не используется в тексте или эпиграфе.`);
             }
 
             const selectedAuthor = this.store.getAuthorById(authorId);
@@ -1768,6 +1777,7 @@ class PoemApp {
                 id: $('#postId').val() || null,
                 title,
                 year,
+                epigraph,
                 note: $('#postNote').val().trim(),
                 footnotes,
                 links,

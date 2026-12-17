@@ -337,10 +337,10 @@ class PoemUI {
 
             for (const post of posts) {
                 const poemMatches = countOccurrences(post.title) + countOccurrences(post.contentHtml || post.content);
-                const noteMatches = countOccurrences(post.note);
-                searchPositions += poemMatches + noteMatches;
+                const extraMatches = countOccurrences(post.epigraph) + countOccurrences(post.note);
+                searchPositions += poemMatches + extraMatches;
                 if (poemMatches) searchCards++;
-                if (noteMatches) searchCards++;
+                if (extraMatches) searchCards++;
             }
         }
 
@@ -492,16 +492,20 @@ class PoemUI {
         };
 
         const rawContent = post.contentHtml ? post.contentHtml : escapeHtml(post.content);
+        const epigraphHtml = post.epigraph
+            ? `<span class="poem-epigraph">${linkFootnoteMarkers(query ? this.highlightText(escapeHtml(post.epigraph), query) : escapeHtml(post.epigraph))}</span>`
+            : '';
         let bodyHtml;
         if (isParallel) {
             const cols = buildParallelColumns(rawContent);
             bodyHtml = `
+                ${epigraphHtml ? `<div class="poem-text-container mt-4">${epigraphHtml}</div>` : ''}
                 <div class="poem-parallel-container">
                     <div class="poem-text-container poem-parallel-col">${cols.left}</div>
                     <div class="poem-text-container poem-parallel-col">${cols.right}</div>
                 </div>`;
         } else {
-            bodyHtml = `<div class="poem-text-container mt-4"><pre class="poem-content">${formatLines(rawContent)}</pre></div>`;
+            bodyHtml = `<div class="poem-text-container mt-4"><pre class="poem-content">${epigraphHtml}${epigraphHtml && rawContent ? '\n' : ''}${formatLines(rawContent)}</pre></div>`;
         }
         // Ограничиваем заголовок в карточке, включая старые импортированные записи.
         const fullTitle = String(post.title || '');
@@ -708,13 +712,24 @@ class PoemUI {
         $('#linksListContainer').empty();
         $('#footnotesListContainer').empty();
         $('#authorSearchDropdown').addClass('d-none').empty();
+        $('.post-optional-toggle').attr('aria-expanded', 'false').find('.optional-toggle-icon').text('＋');
+        $('#postEpigraphSection, #postNoteSection').addClass('d-none');
 
         if (post) {
             $('#postModalLabel').text('Редактировать произведение');
             $('#postId').val(post.id);
             $('#postTitle').val(post.title);
             $('#postYear').val(post.year || '');
+            $('#postEpigraph').val(post.epigraph || '');
             $('#postNote').val(post.note || '');
+            if (String(post.epigraph || '').trim()) {
+                $('#postEpigraphSection').removeClass('d-none');
+                $('.post-optional-toggle[data-target="#postEpigraphSection"]').attr('aria-expanded', 'true').find('.optional-toggle-icon').text('－');
+            }
+            if (String(post.note || '').trim()) {
+                $('#postNoteSection').removeClass('d-none');
+                $('.post-optional-toggle[data-target="#postNoteSection"]').attr('aria-expanded', 'true').find('.optional-toggle-icon').text('－');
+            }
 
             const postAuthor = authors.find(a => a.id === post.authorId);
             if (postAuthor) {

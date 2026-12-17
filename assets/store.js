@@ -39,8 +39,9 @@ function isPostMatch(post, q) {
     const title       = (post.title       || '').toLowerCase();
     const content     = (post.content     || '').toLowerCase();
     const contentHtml = (post.contentHtml || '').toLowerCase();
+    const epigraph    = (post.epigraph    || '').toLowerCase();
     const note        = (post.note        || '').toLowerCase();
-    return title.includes(q) || content.includes(q) || contentHtml.includes(q) || note.includes(q);
+    return title.includes(q) || content.includes(q) || contentHtml.includes(q) || epigraph.includes(q) || note.includes(q);
 }
 
 
@@ -1013,6 +1014,9 @@ class PoemStore {
                     ).join('\n');
                 }
 
+                const epigraphBody = post.epigraph
+                    ? this.formatEpubFootnoteMarkers(escapeHtml(post.epigraph), footnoteOptions)
+                    : '';
                 const footnotesHtml = Object.entries(post.footnotes || {}).map(([number, text]) => {
                     const targetId = `epub-footnote-${postId}-${number}`;
                     const firstReference = footnoteReferences[number]?.[0];
@@ -1036,6 +1040,7 @@ class PoemStore {
     .stanza { margin: 0 0 1.2em; font-style: normal }
     .line { display: block; font-style: normal }
     .content p { margin: 0 0 1em; }
+    .epigraph { white-space: pre-wrap; font-style: italic; margin: 1em 0; }
     .content blockquote { margin: 1em 2em; }
     .content ul, .content ol { margin: 1em 0; padding-left: 2em; }
     .footnotes { margin-top: 1.5em; padding-top: .75em; border-top: 1px solid #aaa; font-size: .9em; }
@@ -1044,6 +1049,7 @@ class PoemStore {
 </head>
 <body>
   <h2>${escapeHtml(post.title)}</h2>
+  ${epigraphBody ? `<p class="epigraph">${epigraphBody}</p>` : ''}
   <div class="content">${postBody}</div>
   ${footnotesHtml ? `<div class="footnotes">${footnotesHtml}</div>` : ''}
   ${(post.year && (!post.note || !post.note.includes(String(post.year)))) ? `<p class="p_year">${post.year}</p>` : ''}

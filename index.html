@@ -473,6 +473,16 @@
                             </div>
                         </div>
 
+                        <!-- Эпиграф -->
+                        <div class="col-12 mt-3">
+                            <button type="button" class="post-optional-toggle form-label small fw-bold text-muted mb-2" data-target="#postEpigraphSection" aria-expanded="false">
+                                <span class="optional-toggle-icon">＋</span> Эпиграф
+                            </button>
+                            <div id="postEpigraphSection" class="d-none">
+                                <textarea class="form-control" id="postEpigraph" rows="3" placeholder="Текст эпиграфа"></textarea>
+                            </div>
+                        </div>
+
                         <!-- Сноски -->
                         <div class="col-12 mt-3">
                             <div class="d-flex justify-content-between align-items-center mb-2">
@@ -483,10 +493,14 @@
                             <div id="footnotesListContainer" class="d-flex flex-column gap-2"></div>
                         </div>
 
-                        <!-- Заметка / Исторический контекст -->
+                        <!-- Заметки -->
                         <div class="col-12 mt-3">
-                            <label for="postNote" class="form-label small fw-bold text-muted mb-1">💡 Заметка / Контекст</label>
-                            <textarea class="form-control" id="postNote" rows="2" placeholder="История создания или скрытый смысл…"></textarea>
+                            <button type="button" class="post-optional-toggle form-label small fw-bold text-muted mb-2" data-target="#postNoteSection" aria-expanded="false">
+                                <span class="optional-toggle-icon">＋</span> Заметки
+                            </button>
+                            <div id="postNoteSection" class="d-none">
+                                <textarea class="form-control" id="postNote" rows="2" placeholder="История создания или скрытый смысл…"></textarea>
+                            </div>
                         </div>
 
                         <!-- Динамические внешние ссылки -->
