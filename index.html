@@ -167,13 +167,25 @@
         <aside class="authors-sidebar">
             <div class="authors-sidebar card border-0 shadow-sm">
                 <div class="card-header bg-transparent border-bottom py-3">
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <div class="d-flex align-items-center gap-2">
-                            <span class="sidebar-heading"><span id="authorsCountWord">Авторов</span> <span class="badge rounded-pill bg-accent ms-1" id="authorsCount">0</span></span>
-                            <span class="sidebar-heading">•</span>
-                            <span class="sidebar-heading"><span id="postsCountWord">Произведений</span> <span class="badge rounded-pill bg-secondary ms-1" id="postsCount">0</span></span>
+                    <div class="sidebar-summary-row mb-2">
+                        <div class="sidebar-counts" aria-label="Количество авторов и произведений">
+                            <span class="sidebar-stat">
+                                <span class="sidebar-stat-label">
+                                    <span class="sidebar-stat-label-full" id="authorsCountWord">Авторов</span>
+                                    <span class="sidebar-stat-label-compact">Авторы</span>
+                                </span>
+                                <span class="sidebar-stat-count" id="authorsCount">0</span>
+                            </span>
+                            <span class="sidebar-stat-separator" aria-hidden="true">·</span>
+                            <span class="sidebar-stat">
+                                <span class="sidebar-stat-label">
+                                    <span class="sidebar-stat-label-full" id="postsCountWord">Произведений</span>
+                                    <span class="sidebar-stat-label-compact">Стихи</span>
+                                </span>
+                                <span class="sidebar-stat-count" id="postsCount">0</span>
+                            </span>
                         </div>
-                        <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" id="addAuthorBtn" title="Добавить автора">
+                        <button class="btn btn-link text-muted p-0 edit-post-btn svg-button sidebar-add-author" id="addAuthorBtn" title="Добавить автора" aria-label="Добавить автора">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="10"></circle> <line x1="12" y1="8" x2="12" y2="16"></line> <line x1="8" y1="12" x2="16" y2="12"></line>
                             </svg>

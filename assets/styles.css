@@ -480,6 +480,7 @@ body.is-resizing {
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    container: sidebar-card / inline-size;
 }
 
 /* ==========================================================================
@@ -538,13 +539,73 @@ body.fullscreen-mode .main-content {
     overflow-y: auto;
 }
 
-.sidebar-heading {
-    font-weight: 600;
-    font-size: 0.95rem;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+.sidebar-summary-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+}
+
+.sidebar-counts {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.sidebar-stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
     color: var(--text-muted);
-    text-wrap: nowrap;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.sidebar-stat-label-full {
+    text-transform: capitalize;
+}
+
+.sidebar-stat-count {
+    color: var(--text-main);
+    font-size: 0.92rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.sidebar-stat-separator {
+    color: var(--text-muted);
+    opacity: 0.6;
+}
+
+.sidebar-stat-label-compact {
+    display: none;
+}
+
+.sidebar-add-author {
+    flex: 0 0 28px;
+    width: 28px;
+    height: 28px;
+    border: 1px solid var(--border-color) !important;
+    border-radius: 50%;
+    background-color: var(--bg-main);
+}
+
+@container sidebar-card (max-width: 320px) {
+    .sidebar-stat-label-full {
+        display: none;
+    }
+
+    .sidebar-stat-label-compact {
+        display: inline;
+    }
+
+    .sidebar-counts {
+        gap: 6px;
+    }
 }
 
 .bg-accent {
