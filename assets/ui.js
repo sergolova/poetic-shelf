@@ -444,8 +444,16 @@ class PoemUI {
         const footnoteReferences = {};
 
         // Нумерация строф определяется по пустым строкам и орнаментальным разделителям.
-        const isStanzaDivider = (line) =>
-            line.replace(/[\p{N}\s\-‐‑‒–—―−﹘﹣－_*]+/gu, '') === '';
+        const isStanzaDivider = (line) => {
+            const marker = line.replace(/[\p{N}\s\-‐‑‒–—―−﹘﹣－_*]+/gu, '');
+            if (!marker) return true;
+
+            // Римские цифры (например, XII) и многоточия тоже служат разделителями.
+            if (/^(?:\.{2,}|…+)+$/u.test(marker)) return true;
+            const romanNumeral = marker.replace(/\.+$/u, '');
+            return /^[IVXLCDM]+$/iu.test(romanNumeral)
+                && /^(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})$/iu.test(romanNumeral);
+        };
 
         const getStanzaInfo = (lines) => {
             let stanzaNumber = 0;
