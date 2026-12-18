@@ -386,7 +386,13 @@ class PoemUI {
             <div>
               <div class="hero-author-wrapper">
                 <h2 class="hero-author-name mb-1">
-                  <a class="author-wiki-link" href="${this.getWikiLink(authorName)}">${authorName}</a>
+                  <button class="hero-author-name-button" type="button">${authorName}</button>
+                  <a class="author-wiki-link" href="${this.getWikiLink(authorName)}" target="_blank" rel="noopener noreferrer" aria-label="Искать автора в Википедии" title="Искать в Википедии">
+                    <svg class="wikipedia-icon" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+                      <circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="1.8" />
+                      <path d="M6.5 10h4.2v1.2H9.5l2.4 8.1 2.5-8.1h-1.2V10h5v1.2h-1.4l2.5 8.1 2.4-8.1h-1.2V10h4.2v1.2h-1.1l-3.6 11.2h-1.5l-2.7-8.2-2.6 8.2h-1.5L7.6 11.2H6.5z" fill="currentColor" />
+                    </svg>
+                  </a>
                 </h2>
                 <div>
                   <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" id="editAuthorBtn" title="Редактировать">✏️</button>

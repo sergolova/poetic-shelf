@@ -1281,6 +1281,12 @@ class PoemApp {
             if (author) this.ui.scrollToAuthor(author.id);
         });
 
+        // Клик по имени автора выполняет то же действие, что и клик по аватару Hero
+        $(document).on('click', '.hero-author-name-button', (e) => {
+            e.preventDefault();
+            $('.hero-avatar-img').trigger('click');
+        });
+
         // «Смотреть все» — сброс поиска и фокус в сайдбаре
         $(document).on('click', 'a.view-all', (e) => {
             e.preventDefault();
