@@ -12,6 +12,9 @@
  * ==========================================================================
  */
 
+// Внутренний переключатель нумерации строф: true — показывать, false — скрыть.
+const SHOW_STANZA_NUMBERS = true;
+
 class PoemApp {
 
     /* ==========================================================================
@@ -848,8 +851,9 @@ class PoemApp {
         const markersParent = container.closest('.poem-text-container') || container.parentElement;
         if (!markersParent) return;
 
-        markersParent.querySelectorAll('.poem-line-break-marker').forEach(m => m.remove());
+        markersParent.querySelectorAll('.poem-line-break-marker, .poem-stanza-number').forEach(m => m.remove());
         const parentRect = markersParent.getBoundingClientRect();
+        const parentBorderLeft = Number.parseFloat(window.getComputedStyle(markersParent).borderLeftWidth) || 0;
         const EPSILON = 4;
 
         container.querySelectorAll('.poem-line').forEach(line => {
@@ -891,6 +895,45 @@ class PoemApp {
                 markersParent.appendChild(marker);
             }
         });
+
+        const stanzaStarts = container.querySelectorAll('.poem-line[data-stanza-start="true"]');
+        if (SHOW_STANZA_NUMBERS && stanzaStarts.length > 1) {
+            stanzaStarts.forEach(line => {
+                const lineRect = line.getClientRects()[0] || line.getBoundingClientRect();
+                if (!lineRect.height) return;
+
+                let markerLeft = 1;
+                const contentStyle = window.getComputedStyle(container);
+                const columnCount = Number.parseInt(contentStyle.columnCount, 10) || 1;
+                if (columnCount > 1) {
+                    const paddingLeft = Number.parseFloat(contentStyle.paddingLeft) || 0;
+                    const paddingRight = Number.parseFloat(contentStyle.paddingRight) || 0;
+                    const borderLeft = Number.parseFloat(contentStyle.borderLeftWidth) || 0;
+                    const columnGap = Number.parseFloat(contentStyle.columnGap) || 0;
+                    const contentLeft = container.getBoundingClientRect().left + borderLeft + paddingLeft;
+                    const contentWidth = container.clientWidth - paddingLeft - paddingRight;
+                    const columnWidth = (contentWidth - columnGap * (columnCount - 1)) / columnCount;
+                    const columnStep = columnWidth + columnGap;
+                    const columnIndex = Math.min(
+                        columnCount - 1,
+                        Math.max(0, Math.floor((lineRect.left - contentLeft) / columnStep))
+                    );
+
+                    if (columnIndex > 0) {
+                        const columnStart = contentLeft + columnIndex * columnStep;
+                        markerLeft = columnStart - columnGap / 2 - parentRect.left - parentBorderLeft;
+                    }
+                }
+
+                const number = document.createElement('span');
+                number.className = 'poem-stanza-number';
+                number.textContent = line.dataset.stanzaNumber;
+                number.setAttribute('aria-hidden', 'true');
+                number.style.left = `${markerLeft - 2}px`;
+                number.style.top = `${lineRect.top + lineRect.height / 2 - parentRect.top}px`;
+                markersParent.appendChild(number);
+            });
+        }
     }
 
     /** Обновляет маркеры переноса для всех видимых карточек. */

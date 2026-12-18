@@ -443,19 +443,53 @@ class PoemUI {
         const footnotePrefix = `poem-${author.id}-${post.id}-footnote`;
         const footnoteReferences = {};
 
+        // Нумерация строф определяется по пустым строкам и орнаментальным разделителям.
+        const isStanzaDivider = (line) =>
+            line.replace(/[\p{N}\s\-‐‑‒–—―−﹘﹣－_*]+/gu, '') === '';
+
+        const getStanzaInfo = (lines) => {
+            let stanzaNumber = 0;
+            let hasContent = false;
+            let stanzaBreakPending = false;
+
+            return lines.map(line => {
+                if (!line.trim() || isStanzaDivider(line)) {
+                    if (hasContent) stanzaBreakPending = true;
+                    return null;
+                }
+
+                const startsStanza = !hasContent || stanzaBreakPending;
+                if (startsStanza) {
+                    stanzaNumber++;
+                    stanzaBreakPending = false;
+                }
+                hasContent = true;
+
+                return {number: stanzaNumber, startsStanza};
+            });
+        };
+
         // Форматирует одну строку с учётом перевода
-        const formatLine = (line, idx, dataIndex = null) => {
+        const formatLine = (line, idx, dataIndex = null, stanzaInfo = null, startsStanza = false) => {
             if (!line.trim()) return '';
             const processed = linkFootnoteMarkers(query ? this.highlightText(line, query) : line);
             const extraClass = translation.isTranslation && translation.lineTypes[idx] === 'translate'
                 ? ' poem-line--translation' : ' poem-line--original';
-            return `<span class="poem-line${extraClass}" data-line-index="${dataIndex !== null ? dataIndex : idx}">${processed}</span>`;
+            const stanzaAttributes = stanzaInfo
+                ? ` data-stanza-number="${stanzaInfo}"${startsStanza ? ' data-stanza-start="true"' : ''}`
+                : '';
+            return `<span class="poem-line${extraClass}" data-line-index="${dataIndex !== null ? dataIndex : idx}"${stanzaAttributes}>${processed}</span>`;
         };
 
         // Обычный режим: все строки подряд
         const formatLines = (text) => {
             if (!text) return '';
-            return text.split('\n').map((line, idx) => formatLine(line, idx)).join('\n');
+            const lines = text.split('\n');
+            const stanzas = getStanzaInfo(lines);
+            return lines.map((line, idx) => {
+                const stanza = stanzas[idx];
+                return formatLine(line, idx, null, stanza?.number, stanza?.startsStanza || false);
+            }).join('\n');
         };
 
         // Связывает маркеры [n] с одноимёнными сносками. Для plain text
@@ -474,16 +508,24 @@ class PoemUI {
         const buildParallelColumns = (text) => {
             if (!text) return { left: '', right: '' };
             const lines = text.split('\n');
+            const stanzas = getStanzaInfo(lines);
             const leftCol = [], rightCol = [];
+            const leftStanzas = new Set();
+            const rightStanzas = new Set();
 
             lines.forEach((line, idx) => {
                 const type = translation.lineTypes[idx];
+                const stanza = stanzas[idx];
 
                 if (type === 'translate') {
-                    const span = formatLine(line, idx, rightCol.length);
+                    const startsStanza = stanza && !rightStanzas.has(stanza.number);
+                    if (stanza) rightStanzas.add(stanza.number);
+                    const span = formatLine(line, idx, rightCol.length, stanza?.number, startsStanza);
                     rightCol.push(span);
                 } else if (type === 'original') {
-                    const span = formatLine(line, idx, leftCol.length);
+                    const startsStanza = stanza && !leftStanzas.has(stanza.number);
+                    if (stanza) leftStanzas.add(stanza.number);
+                    const span = formatLine(line, idx, leftCol.length, stanza?.number, startsStanza);
                     leftCol.push(span);
                 } else {
                     rightCol.push('');

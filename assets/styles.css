@@ -98,6 +98,7 @@
     --font-serif: 'Merriweather', Georgia, serif;
     --font-display: 'Playfair Display', Georgia, serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --poem-footnote-size: 0.92rem;
 }
 
 /* Тёмная тема (Базовая) */
@@ -159,6 +160,14 @@ body.vintage-app {
    ========================================================================== */
 
 /* Динамические размеры шрифта */
+body.font-small {
+    --poem-footnote-size: 0.71rem;
+}
+
+body.font-large {
+    --poem-footnote-size: 1.17rem;
+}
+
 body.font-small .poem-content,
 body.font-small .poem-note-content,
 body.font-small .one-line-quiz-excerpt {
@@ -1074,7 +1083,7 @@ a.view-all {
     margin: 1rem 0 0;
     padding: 0 0 0 1.7rem;
     color: var(--text-secondary, #666);
-    font-size: .92em;
+    font-size: var(--poem-footnote-size);
     list-style: none;
 }
 
@@ -1176,6 +1185,25 @@ a.view-all {
 
 .poem-line-break-marker::before {
     content: '↵';
+}
+
+.poem-stanza-number {
+    position: absolute;
+    left: -1px;
+    z-index: 11;
+    min-width: 14px;
+    padding: 2px 3px;
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-muted);
+    font-family: var(--font-sans);
+    font-size: 0.62rem;
+    font-weight: 500;
+    line-height: 1;
+    text-align: center;
+    opacity: 0.72;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
 }
 
 .poem-content .poem-line:hover,
