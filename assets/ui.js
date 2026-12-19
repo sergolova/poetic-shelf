@@ -217,8 +217,8 @@ class PoemUI {
         $('#postsCountWord').text(this.getPostWord(totalPosts));
 
         const q = searchQuery.toLowerCase().trim();
-        const $sidebar = $('.authors-sidebar, .search-input-wrapper');
-        q ? $sidebar.addClass('query-selection') : $sidebar.removeClass('query-selection');
+        $('.authors-sidebar').toggleClass('query-selection', Boolean(q || app.store.selectedPostTag));
+        $('.search-input-wrapper').toggleClass('query-selection', Boolean(q));
 
         if (authors.length === 0) {
             // Пустой результат поиска и пустая библиотека — разные подсказки.
@@ -711,7 +711,16 @@ class PoemUI {
     /** Отрисовывает теги произведения и компактное меню управления ими. */
     renderPostTagControls(post) {
         const tags = app.store.getPostTags(post);
-        const tagHtml = tags.map(tag => `<span class="post-tag-item">#${escapeHtml(tag)}<button type="button" class="post-tag-remove" data-post-id="${escapeHtml(post.id)}" data-tag="${escapeHtml(tag)}" title="Удалить тег #${escapeHtml(tag)}" aria-label="Удалить тег #${escapeHtml(tag)}">×</button></span>`).join('');
+        const selectedTag = app.store.selectedPostTag;
+        const tagHtml = tags.map(tag => {
+            const safeTag = escapeHtml(tag);
+            const isSelected = selectedTag && selectedTag !== POST_TAG_FILTER_WITHOUT_TAGS
+                && tag.toLocaleLowerCase() === selectedTag.toLocaleLowerCase();
+            const label = isSelected
+                ? `<mark class="bg-warning text-dark p-0">#${safeTag}</mark>`
+                : `#${safeTag}`;
+            return `<span class="post-tag-item">${label}<button type="button" class="post-tag-remove" data-post-id="${escapeHtml(post.id)}" data-tag="${safeTag}" title="Удалить тег #${safeTag}" aria-label="Удалить тег #${safeTag}">×</button></span>`;
+        }).join('');
         const options = app.store.getPostTagCounts().map(([tag]) => `<option value="${escapeHtml(tag)}">#${escapeHtml(tag)}</option>`).join('');
         return `<div class="post-tags-control" data-post-id="${escapeHtml(post.id)}">
           ${tagHtml}
@@ -742,13 +751,13 @@ class PoemUI {
         return true;
     }
 
-    /** Обновляет список тегов и количества в фильтре сайдбара. */
+    /** Обновляет список тегов и количества в фильтре шапки. */
     updatePostTagFilter() {
         const $filter = $('#postTagFilter');
         if (!$filter.length) return;
         const selected = app.store.selectedPostTag;
         const options = [
-            '<option value="">Не учитывать теги</option>',
+            '<option value="">Все теги</option>',
             `<option value="${POST_TAG_FILTER_WITHOUT_TAGS}">Без тегов (${app.store.getUntaggedPostCount()})</option>`,
             ...app.store.getPostTagCounts().map(([tag, count]) =>
                 `<option value="${escapeHtml(tag)}">#${escapeHtml(tag)} (${count})</option>`
@@ -759,7 +768,9 @@ class PoemUI {
             app.store.selectedPostTag = '';
             $filter.val('');
         }
-        $('#clearPostTagFilter').toggleClass('d-none', !app.store.selectedPostTag);
+        $filter.toggleClass('query-selection', Boolean(app.store.selectedPostTag));
+        $filter.toggleClass('post-tag-filter-default', !app.store.selectedPostTag);
+        $('#clearPostTagFilter').toggleClass('invisible', !app.store.selectedPostTag);
     }
 
 

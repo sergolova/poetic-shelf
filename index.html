@@ -29,6 +29,10 @@
                 <input type="search" id="searchInput" class="form-control border-0 shadow-none" placeholder="Поиск по авторам и строкам... (F)" title="Поиск по авторам и строкам (F)">
                 <button class="btn btn-clear-search border-0 bg-white d-none" id="clearSearchBtn" type="button" title="Очистить">✕</button>
             </div>
+            <select class="form-select form-select-sm post-tag-filter post-tag-filter-default" id="postTagFilter" aria-label="Фильтр по тегам">
+                <option value="">Все теги</option>
+            </select>
+            <div id="clearPostTagFilter" class="post-tag-filter-clear invisible" role="button" tabindex="0" title="Сбросить фильтр тегов" aria-label="Сбросить фильтр тегов">×</div>
         </div>
 
         <div class="d-flex align-items-center gap-2">
@@ -234,13 +238,6 @@
                                     title="По количеству закладок"
                             ><span class="trans">🔖</span></label>
                         </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2 mt-2">
-                        <label class="form-label small text-muted mb-0 post-authors-label" for="postTagFilter">Теги</label>
-                        <select class="form-select form-select-sm post-tag-filter" id="postTagFilter" aria-label="Фильтр по тегам">
-                            <option value="">Не учитывать теги</option>
-                        </select>
-                        <div id="clearPostTagFilter" class="post-tag-filter-clear d-none" role="button" tabindex="0" title="Сбросить фильтр тегов" aria-label="Сбросить фильтр тегов">×</div>
                     </div>
                 </div>
 

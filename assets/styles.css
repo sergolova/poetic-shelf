@@ -306,10 +306,14 @@ body.is-resizing {
 
 /* Поиск в шапке */
 .header-search-box {
-    min-width: 280px;
+    /*min-width: 280px;*/
+    /*width: min(40vw, 560px);*/
 }
 
 .header-search-box .input-group {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
     background-color: var(--bg-main);
     border-radius: 0.25rem;
     padding: 2px 4px;
@@ -1332,12 +1336,17 @@ a.view-all {
 }
 
 .post-tag-filter {
-    flex: 1;
+    flex: 0 1 155px;
     min-width: 0;
     max-width: 175px;
-    padding-top: 2px;
-    padding-bottom: 2px;
-    font-size: 0.8rem;
+    height: 35px;
+    padding-top: 0;
+    padding-bottom: 0;
+    font-size: 0.875rem;
+    border: 0 !important;
+    box-shadow: none !important;
+    background-color: transparent !important;
+    color: var(--text-main) !important;
 }
 
 .post-tag-filter:focus, .post-tag-filter:hover {
@@ -1359,6 +1368,7 @@ a.view-all {
     user-select: none;
     transition: color 0.15s ease, transform 0.15s ease;
     margin-top: -7px;
+    align-self: center;
 }
 
 .post-tag-filter-clear:hover,
@@ -1886,6 +1896,22 @@ a.view-all {
     background-color: var(--bg-card) !important;
     color: var(--text-main) !important;
     border-color: var(--accent-color) !important;
+}
+
+/* Фильтр тегов в шапке остаётся прозрачным и выделяется при активном фильтре. */
+#postTagFilter {
+    background-color: transparent !important;
+    color: var(--text-main) !important;
+    border: 0 !important;
+}
+
+#postTagFilter.query-selection {
+    outline: 2px solid rgba(var(--bs-warning-rgb), 1) !important;
+}
+
+#postTagFilter.post-tag-filter-default {
+    color: var(--text-muted) !important;
+    opacity: 0.5;
 }
 
 /* Модальное окно выбора авторов для EPUB */
