@@ -1776,8 +1776,7 @@ class PoemApp {
             this.refresh(false);
         });
 
-        $(document).on('click keydown', '#clearPostTagFilter', (e) => {
-            if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        $(document).on('click', '#clearPostTagFilter', (e) => {
             e.preventDefault();
             if (!this.clearPostTagFilter()) return;
             this.store.selectedPostId = null;

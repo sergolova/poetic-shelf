@@ -768,7 +768,7 @@ class PoemUI {
             app.store.selectedPostTag = '';
             $filter.val('');
         }
-        $filter.toggleClass('query-selection', Boolean(app.store.selectedPostTag));
+        $filter.closest('.post-tag-filter-wrapper').toggleClass('query-selection', Boolean(app.store.selectedPostTag));
         $filter.toggleClass('post-tag-filter-default', !app.store.selectedPostTag);
         $('#clearPostTagFilter').toggleClass('invisible', !app.store.selectedPostTag);
     }
