@@ -149,6 +149,31 @@ class TimelineBar {
         this.renderStage();
     }
 
+    /** Обновляет выделение текущего произведения, не пересоздавая шкалу. */
+    updateSelection(activeAuthorId, activePostId) {
+        if (!this.lastArgs) return true;
+        const authorChanged = this.lastArgs.activeAuthorId !== activeAuthorId;
+
+        this.lastArgs.activeAuthorId = activeAuthorId;
+        this.lastArgs.activePostId = activePostId;
+        if (authorChanged) {
+            this.renderStage();
+            return true;
+        }
+
+        const postsById = new Map(this.lastArgs.allPosts.map(post => [String(post.id), post]));
+        this.container.querySelectorAll('.timeline-year-marker').forEach(marker => {
+            const postIds = [...marker.querySelectorAll('.timeline-post-link')]
+                .map(link => link.dataset.postId);
+            const isActive = postIds.some(id => postsById.get(String(id))?.authorId === activeAuthorId);
+            const isCurrent = postIds.some(id => String(id) === String(activePostId));
+            marker.classList.toggle('active', isActive);
+            marker.querySelector('.timeline-bar, .timeline-dot')
+                ?.classList.toggle('is-current-post', isCurrent);
+        });
+        return true;
+    }
+
     /** Создаёт каркас: сцену шкалы и панель настроек справа. */
     renderShell() {
         const start = this.startYear;

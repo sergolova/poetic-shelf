@@ -95,6 +95,8 @@ class PoemApp {
 
         this.timeline = new TimelineBar('timeline-bar', this.store, {
             onPostClick: (postId) => {
+                const previousAuthorId = this.store.selectedAuthorId;
+                const hadSearch = Boolean($('#searchInput').val());
                 this.resetSearchQuery();
                 let foundAuthor;
                 for (const author of this.store.data.authors) {
@@ -106,7 +108,8 @@ class PoemApp {
                     }
                 }
                 this.store.selectedPostId = postId;
-                this.refresh();
+                this.updatePoemSelection(previousAuthorId,
+                    hadSearch || this.store.authorSortMode === SORT_AUTHORS.RECENT);
                 this.ui.scrollToPost(foundAuthor?.id, postId);
             }
         });
@@ -226,6 +229,42 @@ class PoemApp {
         }
     }
 
+    /** Перерисовывает только область автора и произведений. */
+    refreshMainContent() {
+        const searchQuery = convertEngToRus($('#searchInput').val());
+        const currentAuthor = this.store.getAuthorById(this.store.selectedAuthorId);
+        this.ui.renderAuthorMain(currentAuthor, searchQuery, this.store.selectedPostId,
+            this.store.data.authors.length === 0);
+        this.applyColumns();
+        this.initPoemLineBreakMarkers();
+        this.initPoemNav();
+    }
+
+    /** Переключает произведение точечно, если нужные элементы уже есть в DOM. */
+    updatePoemSelection(previousAuthorId, forceFull = false) {
+        const authorId = this.store.selectedAuthorId;
+        const postId = this.store.selectedPostId;
+        const post = (this.store.data.authors || [])
+            .flatMap(author => author.posts || [])
+            .find(item => item.id === postId);
+        const authorChanged = previousAuthorId !== authorId;
+
+        if (forceFull || !post ||
+            (authorChanged && this.store.authorSortMode === SORT_AUTHORS.RECENT) ||
+            (this.store.selectedPostTag && !this.store.matchesSelectedPostTag(post)) ||
+            !this.ui.updateSidebarPostSelection(authorId, postId) ||
+            !this.timeline.updateSelection(authorId, postId)) {
+            this.refresh(false);
+            return false;
+        }
+
+        this.refreshMainContent();
+        this.updateUrlState();
+        localStorage.setItem(STORAGE_KEYS.SELECTED_POST, postId);
+        localStorage.setItem(STORAGE_KEYS.SELECTED_AUTHOR, authorId);
+        return true;
+    }
+
     /**
      * Обновляет иконку закладки в сайдбаре для конкретного поста.
      */
@@ -252,6 +291,21 @@ class PoemApp {
 
         $badges.find('.bookmarks-count-badge').remove();
         $badges.prepend(this.ui.renderBookmarksCountBadge(this.store.countAuthorBookmarks(author)));
+    }
+
+    /** Обновляет вид закладки без перерисовки карточек произведений. */
+    updateBookmarkDisplay(postId, isBookmarked) {
+        document.querySelectorAll('.bookmark-btn').forEach(button => {
+            if (button.dataset.postId !== postId) return;
+            button.classList.toggle('active', isBookmarked);
+            button.title = isBookmarked ? 'Убрать закладку (B)' : 'Поставить закладку (B)';
+            button.querySelector('.bookmark-empty')?.classList.toggle('d-none', isBookmarked);
+            button.querySelector('.bookmark-filled')?.classList.toggle('d-none', !isBookmarked);
+        });
+
+        this.updateSidebarBookmarkIcon(postId, isBookmarked);
+        if (this.store.authorSortMode === SORT_AUTHORS.BOOKMARKS_COUNT) this.refresh(false);
+        else this.updateSidebarBookmarksCount(postId);
     }
 
     /**
@@ -450,7 +504,7 @@ class PoemApp {
             this.store.selectedPostId = direction > 0
                 ? posts[0].id
                 : posts[posts.length - 1].id;
-            this.refresh();
+            this.updatePoemSelection(this.store.selectedAuthorId);
             return true;
         }
 
@@ -465,7 +519,7 @@ class PoemApp {
         if (newIndex < 0 || newIndex >= posts.length) return false;
 
         this.store.selectedPostId = posts[newIndex].id;
-        this.refresh();
+        this.updatePoemSelection(this.store.selectedAuthorId);
         return true;
     }
 
@@ -477,8 +531,9 @@ class PoemApp {
         const postId = this.store.selectedPostId;
         if (!postId) return false;
 
-        this.store.toggleBookmark(postId, !this.store.getPostBookmark(postId));
-        this.refresh();
+        const isBookmarked = !this.store.getPostBookmark(postId);
+        this.store.toggleBookmark(postId, isBookmarked);
+        this.updateBookmarkDisplay(postId, isBookmarked);
         return true;
     }
 
@@ -495,9 +550,10 @@ class PoemApp {
         const author = withPosts[Math.floor(Math.random() * withPosts.length)];
         const post = author.posts[Math.floor(Math.random() * author.posts.length)];
 
+        const previousAuthorId = this.store.selectedAuthorId;
         this.store.selectedAuthorId = author.id;
         this.store.selectedPostId = post.id;
-        this.refresh();
+        this.updatePoemSelection(previousAuthorId);
         return true;
     }
 
@@ -1172,6 +1228,8 @@ class PoemApp {
                 const postId = postLink.dataset.postId;
                 if (postId) {
                     document.querySelectorAll('.bookmarks-dropdown-container').forEach(el => el.innerHTML = '');
+                    const previousAuthorId = this.store.selectedAuthorId;
+                    const hadSearch = Boolean($('#searchInput').val());
                     for (const author of this.store.data.authors) {
                         const found = author.posts?.find(p => p.id === postId);
                         if (found) {
@@ -1179,7 +1237,8 @@ class PoemApp {
                             this.store.selectedAuthorId = author.id;
                             this.store.selectedPostId = postId;
                             this.store.markAsViewed(author.id);
-                            this.refresh();
+                            this.updatePoemSelection(previousAuthorId,
+                                hadSearch || this.store.authorSortMode === SORT_AUTHORS.RECENT);
                             this.ui.scrollToPost(author.id, postId);
                             break;
                         }
@@ -1192,21 +1251,33 @@ class PoemApp {
 
         // Закладка на строку произведения (click toggle) с синхронизацией колонок
         $(document).on('click', '.poem-line', (e) => {
-            const $line = $(e.target).closest('.poem-line');
-            const $card = $line.closest('.poem-card');
+            let $line = $(e.target).closest('.poem-line');
+            let $card = $line.closest('.poem-card');
             const $search = $('#searchInput');
             const postId = $card.data('post-id');
             const authorId = $card.data('author-id');
 
             if (authorId && postId) {
                 if ($search.length && $search.val()) {
+                    const lineIndex = $line.data('line-index');
                     this.store.selectedPostId = postId;
                     this.store.selectedAuthorId = authorId;
                     this.resetSearchQuery();
                     this.refresh(false);
+
+                    const renderedCard = [...document.querySelectorAll('.poem-card')]
+                        .find(card => card.dataset.postId === postId);
+                    const renderedLine = [...(renderedCard?.querySelectorAll('.poem-line') || [])]
+                        .find(line => Number(line.dataset.lineIndex) === Number(lineIndex));
+                    if (renderedLine) {
+                        $line = $(renderedLine);
+                        $card = $line.closest('.poem-card');
+                    }
                 }
 
                 this.store.markAsViewed(authorId);
+                if (this.store.selectedPostId) this.ui.scrollSidebarPostIntoView(authorId, postId);
+                else this.ui.focusSidebarPost(authorId, postId);
             }
 
             const $pair = this.getLinePair($card, $line);
@@ -1271,9 +1342,14 @@ class PoemApp {
         });
 
         $(document).on('change', 'input[name="columns"]', (e) => {
+            const wasParallel = localStorage.getItem(STORAGE_KEYS.COLUMNS) === COLUMNS.PARALLEL;
+            const isParallel = $(e.target).val() === COLUMNS.PARALLEL;
             localStorage.setItem(STORAGE_KEYS.COLUMNS, $(e.target).val());
-            this.applyColumns();
-            this.refresh();
+            if (wasParallel || isParallel) this.refreshMainContent();
+            else {
+                this.applyColumns();
+                this.updatePoemLineBreakMarkers();
+            }
         });
     }
 
@@ -1295,12 +1371,14 @@ class PoemApp {
             e.stopPropagation();
             const postId = $(e.currentTarget).data('post-id');
             const authorId = $(e.currentTarget).closest('.author-card-wrapper').find('.author-card').data('id');
+            const previousAuthorId = this.store.selectedAuthorId;
             if (authorId) {
                 this.store.selectedAuthorId = authorId;
                 this.store.markAsViewed(authorId);
             }
             this.store.selectedPostId = postId || null;
-            this.refresh(false);
+            this.updatePoemSelection(previousAuthorId,
+                Boolean(authorId && this.store.authorSortMode === SORT_AUTHORS.RECENT));
             this.ui.scrollToPost(authorId, postId);
         });
 
@@ -1686,16 +1764,9 @@ class PoemApp {
             const $btn = $(e.currentTarget);
             const postId = $btn.data('post-id');
             if (!postId) return;
-            const isBookmarked = $btn.toggleClass('active').hasClass('active');
-            $btn.attr('title', isBookmarked ? 'Убрать закладку (B)' : 'Поставить закладку (B)');
-            $btn.find('.bookmark-empty').toggleClass('d-none', isBookmarked);
-            $btn.find('.bookmark-filled').toggleClass('d-none', !isBookmarked);
+            const isBookmarked = !this.store.getPostBookmark(postId);
             this.store.toggleBookmark(postId, isBookmarked);
-            this.updateSidebarBookmarkIcon(postId, isBookmarked);
-            // При сортировке по закладкам порядок авторов меняется сразу,
-            // иначе список остался бы в устаревшем порядке до перерисовки.
-            if (this.store.authorSortMode === SORT_AUTHORS.BOOKMARKS_COUNT) this.refresh(false);
-            else this.updateSidebarBookmarksCount(postId);
+            this.updateBookmarkDisplay(postId, isBookmarked);
         });
 
         $('#postTagFilter').on('change', (e) => {
@@ -1888,6 +1959,8 @@ class PoemApp {
 
         // Случайное произведение
         $('#randBtn').on('click', () => {
+            const previousAuthorId = this.store.selectedAuthorId;
+            const hadSearch = Boolean($('#searchInput').val());
             this.resetSearchQuery();
             const allPosts = this.store.data.authors.flatMap(a =>
                 (a.posts || []).map(p => ({post: p, authorId: a.id}))
@@ -1900,7 +1973,8 @@ class PoemApp {
             this.store.selectedAuthorId = authorId;
             this.store.selectedPostId = post.id;
             this.store.markAsViewed(authorId);
-            this.refresh();
+            this.updatePoemSelection(previousAuthorId,
+                hadSearch || this.store.authorSortMode === SORT_AUTHORS.RECENT);
             window.scrollTo({top: 0, behavior: 'smooth'});
         });
 
@@ -1917,11 +1991,14 @@ class PoemApp {
             const postId = $link.attr('data-post-id');
             if (!authorId || !postId) return;
 
+            const previousAuthorId = this.store.selectedAuthorId;
+            const hadSearch = Boolean($('#searchInput').val());
             this.resetSearchQuery();
             this.store.selectedAuthorId = authorId;
             this.store.selectedPostId = postId;
             this.store.markAsViewed(authorId);
-            this.refresh();
+            this.updatePoemSelection(previousAuthorId,
+                hadSearch || this.store.authorSortMode === SORT_AUTHORS.RECENT);
             window.scrollTo({top: 0, behavior: 'smooth'});
         });
 

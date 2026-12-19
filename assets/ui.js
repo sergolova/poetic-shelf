@@ -63,7 +63,7 @@ class PoemUI {
 
         $container.find('.author-card').removeClass('active');
         $authorLink.addClass('active');
-        $container.find('.author-post-item').removeClass('active');
+        $container.find('.author-post-item').removeClass('active focus-only');
 
         const $postLink = $authorLink
             .siblings('.author-posts-list')
@@ -71,8 +71,35 @@ class PoemUI {
 
         if ($postLink.length) {
             $postLink.addClass('active');
-            $postLink[0].scrollIntoView({behavior: 'smooth', block: 'nearest'});
+            this.scrollSidebarPostIntoView(authorId, postId);
         }
+    }
+
+    /** Прокручивает сайдбар к произведению, не меняя выделения. */
+    scrollSidebarPostIntoView(authorId, postId) {
+        if (!authorId || !postId) return false;
+        const $container = $('#authorsList');
+        const $authorLink = $container.find(`.author-card[data-id="${authorId}"]`);
+        const $postLink = $authorLink.siblings('.author-posts-list')
+            .find(`.author-post-item[data-post-id="${postId}"]`);
+        const target = $postLink[0] || $authorLink[0];
+        if (!target) return false;
+        target.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        return Boolean($postLink.length);
+    }
+
+    /** Фокусирует произведение в полном списке без фоновой заливки. */
+    focusSidebarPost(authorId, postId) {
+        const $container = $('#authorsList');
+        const $authorLink = $container.find(`.author-card[data-id="${authorId}"]`);
+        const $postLink = $authorLink.siblings('.author-posts-list')
+            .find(`.author-post-item[data-post-id="${postId}"]`);
+        if (!$postLink.length) return false;
+
+        $container.find('.author-post-item.focus-only').removeClass('active focus-only');
+        $postLink.addClass('active focus-only');
+        $postLink[0].scrollIntoView({behavior: 'smooth', block: 'nearest'});
+        return true;
     }
 
 
@@ -275,6 +302,20 @@ class PoemUI {
           ${postsListHtml}
         </div>`);
         });
+    }
+
+    /** Переключает выделение произведения в уже отрисованном списке сайдбара. */
+    updateSidebarPostSelection(authorId, postId) {
+        const items = [...document.querySelectorAll('.author-post-item')];
+        if (!items.some(item => item.dataset.postId === postId)) return false;
+        items.forEach(item => {
+            item.classList.remove('focus-only');
+            item.classList.toggle('active', item.dataset.postId === postId);
+        });
+        document.querySelectorAll('.author-card').forEach(card => {
+            card.classList.toggle('active', card.dataset.id === authorId);
+        });
+        return true;
     }
 
 

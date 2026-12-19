@@ -764,6 +764,10 @@ body.fullscreen-mode .main-content {
     text-shadow: 0 0 0.8px currentColor, 0.6px 0 0.8px currentColor;
 }
 
+.author-post-item.active.focus-only {
+    background-color: transparent;
+}
+
 .timeline-post-link:hover {
     background-color: var(--highlight-bg);
     color: var(--accent-color);
