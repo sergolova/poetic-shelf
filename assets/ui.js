@@ -683,6 +683,24 @@ class PoemUI {
         </div>`;
     }
 
+    /** Обновляет блок тегов одной карточки, не затрагивая её содержимое и плееры. */
+    updatePostTagControls(postId) {
+        const post = (app.store.data.authors || [])
+            .flatMap(author => author.posts || [])
+            .find(item => item.id === postId);
+        if (!post) return false;
+
+        const control = [...document.querySelectorAll('.post-tags-control')]
+            .find(element => element.dataset.postId === postId);
+        if (control) {
+            const replacement = document.createElement('template');
+            replacement.innerHTML = this.renderPostTagControls(post).trim();
+            control.replaceWith(replacement.content.firstElementChild);
+        }
+        this.updatePostTagFilter();
+        return true;
+    }
+
     /** Обновляет список тегов и количества в фильтре сайдбара. */
     updatePostTagFilter() {
         const $filter = $('#postTagFilter');

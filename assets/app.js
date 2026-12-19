@@ -390,6 +390,21 @@ class PoemApp {
         return true;
     }
 
+    /** Обновляет только теги, пока карточка остаётся в активной выборке. */
+    updatePostTag(postId, tag, add) {
+        const selectedTag = this.store.selectedPostTag;
+        if (!this.store.updatePostTag(postId, tag, add)) return false;
+
+        this.ui.updatePostTagControls(postId);
+        const post = (this.store.data.authors || [])
+            .flatMap(author => author.posts || [])
+            .find(item => item.id === postId);
+        if (selectedTag && (!this.store.selectedPostTag || !this.store.matchesSelectedPostTag(post))) {
+            this.refresh(false);
+        }
+        return true;
+    }
+
     /**
      * Список стихотворений текущего автора в том же порядке, что и на экране.
      * _sortPostsDefault мутирует массив на месте, поэтому возвращаем копию.
@@ -1723,7 +1738,7 @@ class PoemApp {
             e.preventDefault();
             e.stopPropagation();
             const $button = $(e.currentTarget);
-            if (this.store.updatePostTag($button.data('post-id'), $button.data('tag'), false)) this.refresh(false);
+            this.updatePostTag($button.data('post-id'), $button.data('tag'), false);
         });
 
         $(document).on('change', '.post-tag-existing', (e) => {
@@ -1741,7 +1756,7 @@ class PoemApp {
             const $form = $(e.currentTarget);
             const tag = $form.find('.post-tag-existing').val() || $form.find('.post-tag-input').val();
             const postId = $form.closest('.post-tags-control').data('post-id');
-            if (this.store.updatePostTag(postId, tag, true)) this.refresh(false);
+            if (this.updatePostTag(postId, tag, true)) return;
             else $form.find('.post-tag-input').trigger('focus');
         });
 
