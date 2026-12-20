@@ -30,9 +30,10 @@
                 <button class="btn btn-clear-search border-0 bg-white d-none" id="clearSearchBtn" type="button" title="Очистить">✕</button>
             </div>
             <div class="post-tag-filter-wrapper">
-                <select class="form-select form-select-sm post-tag-filter post-tag-filter-default" id="postTagFilter" aria-label="Фильтр по тегам">
-                    <option value="">Все теги</option>
-                </select>
+                <button class="post-tag-filter-toggle post-tag-filter-default" id="postTagFilter" type="button" aria-label="Фильтр по тегам" aria-haspopup="menu" aria-expanded="false" aria-controls="postTagFilterMenu">
+                    <span class="post-tag-filter-label">Все теги</span>
+                </button>
+                <div class="post-tag-filter-menu author-search-dropdown d-none" id="postTagFilterMenu" role="menu" aria-label="Фильтр по тегам"></div>
                 <button class="btn btn-clear-search border-0 bg-white invisible" id="clearPostTagFilter" type="button" title="Сбросить фильтр тегов" aria-label="Сбросить фильтр тегов">✕</button>
             </div>
         </div>

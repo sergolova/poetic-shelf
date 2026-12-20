@@ -753,23 +753,28 @@ class PoemUI {
 
     /** Обновляет список тегов и количества в фильтре шапки. */
     updatePostTagFilter() {
-        const $filter = $('#postTagFilter');
-        if (!$filter.length) return;
+        const $toggle = $('#postTagFilter');
+        const $menu = $('#postTagFilterMenu');
+        if (!$toggle.length || !$menu.length) return;
         const selected = app.store.selectedPostTag;
         const options = [
-            '<option value="">Все теги</option>',
-            `<option value="${POST_TAG_FILTER_WITHOUT_TAGS}">Без тегов (${app.store.getUntaggedPostCount()})</option>`,
-            ...app.store.getPostTagCounts().map(([tag, count]) =>
-                `<option value="${escapeHtml(tag)}">#${escapeHtml(tag)} (${count})</option>`
-            )
+            { value: '', label: 'Все теги' },
+            { value: POST_TAG_FILTER_WITHOUT_TAGS, label: `Без тегов (${app.store.getUntaggedPostCount()})` },
+            ...app.store.getPostTagCounts().map(([tag, count]) => ({ value: tag, label: `#${tag} (${count})` }))
         ];
-        $filter.html(options.join('')).val(selected);
-        if ($filter.val() !== selected) {
+        let selectedOption = options.find(option => option.value === selected);
+        if (!selectedOption) {
             app.store.selectedPostTag = '';
-            $filter.val('');
+            selectedOption = options[0];
         }
-        $filter.closest('.post-tag-filter-wrapper').toggleClass('query-selection', Boolean(app.store.selectedPostTag));
-        $filter.toggleClass('post-tag-filter-default', !app.store.selectedPostTag);
+        $toggle.find('.post-tag-filter-label').text(selectedOption.label);
+        $toggle.attr('aria-label', `Фильтр по тегам: ${selectedOption.label}`);
+        $menu.html(options.map(option => `
+            <button type="button" class="post-tag-filter-option" role="menuitemradio" aria-checked="${option.value === selectedOption.value}" data-value="${escapeHtml(option.value)}">
+                ${escapeHtml(option.label)}
+            </button>`).join(''));
+        $toggle.closest('.post-tag-filter-wrapper').toggleClass('query-selection', Boolean(app.store.selectedPostTag));
+        $toggle.toggleClass('post-tag-filter-default', !app.store.selectedPostTag);
         $('#clearPostTagFilter').toggleClass('invisible', !app.store.selectedPostTag);
     }
 
@@ -1173,7 +1178,7 @@ class PoemUI {
         closeButton.type = 'button';
         closeButton.className = 'link-yt-player-close';
         closeButton.setAttribute('aria-label', 'Закрыть плеер');
-        closeButton.textContent = 'Закрыть видео';
+        closeButton.textContent = 'Свернуть';
         player.appendChild(closeButton);
         const externalLink = document.createElement('a');
         externalLink.className = 'link-yt-open-external';

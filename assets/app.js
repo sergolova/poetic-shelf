@@ -27,6 +27,7 @@ class PoemApp {
         this.titleChangeInterval = null;
         this.searchTimer = null;
         this.poemResizeObserver = null;
+        this.tooltipTitleObserver = null;
         this._prevSearchQuery = '';
         this.pendingLibraryImport = null;
         this.libraryTransferMode = null;
@@ -76,6 +77,7 @@ class PoemApp {
         this.applyUrlState();
 
         this.updateTheme();
+        this.initTooltips();
         this.applyFontSize();
         this.applyColumns();
         this.applyAuthorsSort();
@@ -130,6 +132,69 @@ class PoemApp {
         // ещё нулевая и браузер игнорирует scrollTo.
         this.restoreScrollPosition();
         this.initScrollPositionTracking();
+    }
+
+    /** Включает стилизованные подсказки для всех элементов с title. */
+    initTooltips() {
+        if (!bootstrap.Tooltip || this.tooltipTitleObserver) return;
+
+        const tooltipOptions = {
+            trigger: 'hover focus',
+            placement: 'top',
+            container: document.body,
+            customClass: 'app-tooltip',
+            delay: { show: 350, hide: 100 }
+        };
+        const initElement = element => {
+            if (element.matches?.('[title]') && !bootstrap.Tooltip.getInstance(element)) {
+                new bootstrap.Tooltip(element, tooltipOptions);
+            }
+        };
+        const initTree = node => {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            initElement(node);
+            node.querySelectorAll('[title]').forEach(initElement);
+        };
+        const disposeTree = node => {
+            if (node.nodeType !== Node.ELEMENT_NODE) return;
+            const elements = [];
+            if (node.hasAttribute('data-bs-original-title')) elements.push(node);
+            elements.push(...node.querySelectorAll('[data-bs-original-title]'));
+            elements.forEach(element => bootstrap.Tooltip.getInstance(element)?.dispose());
+        };
+
+        initTree(document.body);
+
+        this.tooltipTitleObserver = new MutationObserver(mutations => {
+            mutations.forEach(mutation => {
+                if (mutation.type === 'childList') {
+                    mutation.removedNodes.forEach(node => {
+                        if (!document.body.contains(node)) disposeTree(node);
+                    });
+                    mutation.addedNodes.forEach(initTree);
+                    return;
+                }
+
+                const element = mutation.target;
+                const title = element.getAttribute('title');
+                const tooltip = bootstrap.Tooltip.getInstance(element);
+                if (title === null) return;
+                if (!tooltip) {
+                    initElement(element);
+                    return;
+                }
+
+                element.setAttribute('data-bs-original-title', title);
+                element.removeAttribute('title');
+                tooltip.setContent({ '.tooltip-inner': title });
+            });
+        });
+        this.tooltipTitleObserver.observe(document.body, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ['title']
+        });
     }
 
 
@@ -442,6 +507,49 @@ class PoemApp {
         this.store.selectedPostTag = '';
         this.store.saveSettings();
         return true;
+    }
+
+    /** Открывает список тегов и при необходимости переводит фокус на пункт. */
+    openPostTagFilterMenu(focusSelected = false) {
+        const $menu = $('#postTagFilterMenu');
+        $menu.removeClass('d-none');
+        $('#postTagFilter').attr('aria-expanded', 'true');
+        if (focusSelected) {
+            const $selected = $menu.find('[aria-checked="true"]').first();
+            ($selected.length ? $selected : $menu.find('.post-tag-filter-option').first()).trigger('focus');
+        }
+    }
+
+    /** Закрывает список тегов. */
+    closePostTagFilterMenu(returnFocus = false) {
+        $('#postTagFilterMenu').addClass('d-none');
+        $('#postTagFilter').attr('aria-expanded', 'false');
+        if (returnFocus) $('#postTagFilter').trigger('focus');
+    }
+
+    /** Перемещает фокус по пунктам списка тегов с клавиатуры. */
+    movePostTagFilterFocus(direction, edge = '') {
+        const $options = $('#postTagFilterMenu .post-tag-filter-option');
+        if (!$options.length) return;
+        if (edge === 'first') return $options.first().trigger('focus');
+        if (edge === 'last') return $options.last().trigger('focus');
+
+        const currentIndex = $options.index(document.activeElement);
+        const startIndex = currentIndex < 0
+            ? $options.index($options.filter('[aria-checked="true"]').first())
+            : currentIndex;
+        const nextIndex = (startIndex + direction + $options.length) % $options.length;
+        $options.eq(nextIndex).trigger('focus');
+    }
+
+    /** Применяет выбранный теговый фильтр. */
+    selectPostTagFilter(value) {
+        this.store.selectedPostTag = value || '';
+        this.store.selectedPostId = null;
+        this.store.saveSettings();
+        this.closePostTagFilterMenu();
+        this.refresh(false);
+        $('#postTagFilter').trigger('focus');
     }
 
     /** Обновляет только теги, пока карточка остаётся в активной выборке. */
@@ -774,7 +882,7 @@ class PoemApp {
     /** Сбрасывает поле поиска. */
     resetSearchQuery() {
         $('#searchInput').val('');
-        $('.btn-clear-search').addClass('d-none');
+        $('#clearSearchBtn').addClass('d-none');
         this._prevSearchQuery = '';
     }
 
@@ -1118,6 +1226,12 @@ class PoemApp {
                 return;
             }
 
+            if ((e.key === 'Escape' || e.keyCode === 27) && !$('#postTagFilterMenu').hasClass('d-none')) {
+                e.preventDefault();
+                this.closePostTagFilterMenu(true);
+                return;
+            }
+
             // Горячие клавиши — только «голая» клавиша, без модификаторов.
             // Иначе мы перехватываем системные сочетания: Ctrl+R — перезагрузка
             // страницы, Alt+←/→ — история браузера, Ctrl+F — поиск. Набирать
@@ -1129,6 +1243,11 @@ class PoemApp {
                 e.preventDefault();
                 this.resetSearchQuery();
                 this.refresh(true);
+            } else if ((e.key === 'Escape' || e.keyCode === 27) && this.store.selectedPostTag) {
+                e.preventDefault();
+                this.clearPostTagFilter();
+                this.store.selectedPostId = null;
+                this.refresh(false);
             }
 
             // Не мешаем вводу: пропускаем любой редактируемый элемент,
@@ -1769,16 +1888,38 @@ class PoemApp {
             this.updateBookmarkDisplay(postId, isBookmarked);
         });
 
-        $('#postTagFilter').on('change', (e) => {
-            this.store.selectedPostTag = $(e.currentTarget).val() || '';
-            this.store.selectedPostId = null;
-            this.store.saveSettings();
-            this.refresh(false);
+        $('#postTagFilter').on('click', () => {
+            if ($('#postTagFilterMenu').hasClass('d-none')) this.openPostTagFilterMenu();
+            else this.closePostTagFilterMenu();
+        }).on('keydown', (e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            e.preventDefault();
+            if ($('#postTagFilterMenu').hasClass('d-none')) this.openPostTagFilterMenu(true);
+            else this.movePostTagFilterFocus(e.key === 'ArrowDown' ? 1 : -1);
+        });
+
+        $(document).on('click', '.post-tag-filter-option', (e) => {
+            this.selectPostTagFilter(String($(e.currentTarget).attr('data-value') || ''));
+        });
+
+        $(document).on('keydown', '.post-tag-filter-option', (e) => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                this.movePostTagFilterFocus(e.key === 'ArrowDown' ? 1 : -1);
+            } else if (e.key === 'Home' || e.key === 'End') {
+                e.preventDefault();
+                this.movePostTagFilterFocus(0, e.key === 'Home' ? 'first' : 'last');
+            }
+        });
+
+        $(document).on('click', (e) => {
+            if (!$(e.target).closest('.post-tag-filter-wrapper').length) this.closePostTagFilterMenu();
         });
 
         $(document).on('click', '#clearPostTagFilter', (e) => {
             e.preventDefault();
             if (!this.clearPostTagFilter()) return;
+            this.closePostTagFilterMenu();
             this.store.selectedPostId = null;
             this.refresh(false);
         });
