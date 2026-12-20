@@ -165,6 +165,22 @@ class PoemApp {
 
         initTree(document.body);
 
+        // После клика фокус часто остаётся на кнопке, и тултип с trigger hover+focus
+        // продолжает висеть до клика снаружи. Скрываем его явно по клику.
+        $(document).on('click', '[data-bs-original-title]', (e) => {
+            const el = e.target.closest('[data-bs-original-title]');
+            const tooltip = bootstrap.Tooltip.getInstance(el);
+            if (!tooltip) return;
+            tooltip.hide();
+            // Bootstrap считает hover/focus активными, пока они реально не ушли.
+            // Сбрасываем флаг клика/фокуса, чтобы подсказка не появилась снова сразу.
+            const active = tooltip._activeTrigger;
+            if (active) {
+                active.click = false;
+                active.focus = false;
+            }
+        });
+
         this.tooltipTitleObserver = new MutationObserver(mutations => {
             mutations.forEach(mutation => {
                 if (mutation.type === 'childList') {
@@ -686,11 +702,34 @@ class PoemApp {
     /** Создаёт строки произведения для выбранного уровня выучивания. */
     renderMemorizeLines(text, level) {
         const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+
+        // Нумерация строф считается так же, как в обычном рендере: пустая строка означает разрыв.
+        let stanzaNumber = 0;
+        let hasContent = false;
+        let stanzaBreakPending = false;
+        const stanzaInfo = lines.map(line => {
+            if (!line.trim()) {
+                if (hasContent) stanzaBreakPending = true;
+                return null;
+            }
+            const startsStanza = !hasContent || stanzaBreakPending;
+            if (startsStanza) {
+                stanzaNumber++;
+                stanzaBreakPending = false;
+            }
+            hasContent = true;
+            return {number: stanzaNumber, startsStanza};
+        });
+
         return lines.map((line, lineIndex) => {
-            if (!line) return '<div class="memorize-line memorize-line-empty" aria-hidden="true"></div>';
+            const stanza = stanzaInfo[lineIndex];
+            const stanzaAttrs = stanza
+                ? ` data-stanza-number="${stanza.number}"${stanza.startsStanza ? ' data-stanza-start="true"' : ''}`
+                : '';
+            if (!line) return `<div class="memorize-line memorize-line-empty" aria-hidden="true"></div>`;
             if (level === 1) {
                 const characters = Array.from(line).map(character => `<span class="memorize-char">${escapeHtml(character)}</span>`).join('');
-                return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть"><span class="memorize-whole-line">${characters}</span></div>`;
+                return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть"${stanzaAttrs}><span class="memorize-whole-line">${characters}</span></div>`;
             }
             const tokens = line.match(/\s+|[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*|[^\s]/gu) || [];
             let hasLineInitial = false;
@@ -708,7 +747,7 @@ class PoemApp {
                 if (level === 4 && showInitial) hasLineInitial = true;
                 return `<span class="memorize-token" tabindex="0" aria-label="Скрытое слово">${characters.map((character, index) => `<span class="memorize-char${showInitial && index === 0 ? ' is-visible' : ''}">${escapeHtml(character)}</span>`).join('')}</span>`;
             }).join('');
-            return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть">${parts}</div>`;
+            return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть"${stanzaAttrs}>${parts}</div>`;
         }).join('');
     }
 
@@ -916,7 +955,12 @@ class PoemApp {
 
             $content.each((_, element) => {
                 const $element = $(element).removeClass('cols-1 cols-2 cols-3 cols-4');
-                const lineCount = $element.text().trim().split('\n').length;
+
+                // В режиме выучивания строки — блочные div'ы, поэтому .text() склеивает их без \n.
+                // Считаем по элементам строк; для обычного режима остаётся запасной вариант по тексту.
+                const poemLines = element.querySelectorAll('.poem-line, .memorize-line');
+                const lineCount = poemLines.length || $element.text().trim().split('\n').filter(Boolean).length;
+
                 let targetCols;
                 if (lineCount > 50) targetCols = 4;
                 else if (lineCount > 32) targetCols = 3;
@@ -1152,7 +1196,7 @@ class PoemApp {
             }
         });
 
-        const stanzaStarts = container.querySelectorAll('.poem-line[data-stanza-start="true"]');
+        const stanzaStarts = container.querySelectorAll('[data-stanza-start="true"]');
         if (SHOW_STANZA_NUMBERS && stanzaStarts.length > 1) {
             stanzaStarts.forEach(line => {
                 const lineRect = line.getClientRects()[0] || line.getBoundingClientRect();
