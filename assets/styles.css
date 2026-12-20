@@ -169,38 +169,44 @@ body.font-large {
 }
 
 body.font-small .poem-content,
+body.font-small .memorize-rendered-lines,
 body.font-small .poem-note-content,
 body.font-small .one-line-quiz-excerpt {
     font-size: 0.85rem;
 }
 
 body.font-large .poem-content,
+body.font-large .memorize-rendered-lines,
 body.font-large .poem-note-content,
 body.font-large .one-line-quiz-excerpt {
     font-size: 1.4rem;
 }
 
 /* Колонки */
-.poem-content.cols-1 {
+.poem-content.cols-1,
+.memorize-rendered-lines.cols-1 {
     column-count: 1;
 }
 
 /* 2 колонки */
-.poem-content.cols-2 {
+.poem-content.cols-2,
+.memorize-rendered-lines.cols-2 {
     column-count: 2;
     column-gap: 1.5rem;
     column-rule: 1px solid var(--border-color);
 }
 
 /* 3 колонки */
-.poem-content.cols-3 {
+.poem-content.cols-3,
+.memorize-rendered-lines.cols-3 {
     column-count: 3;
     column-gap: 1rem;
     column-rule: 1px solid var(--border-color);
 }
 
 /* 4 колонки */
-.poem-content.cols-4 {
+.poem-content.cols-4,
+.memorize-rendered-lines.cols-4 {
     column-count: 4;
     column-gap: 1rem;
     column-rule: 1px solid var(--border-color);
@@ -2044,6 +2050,86 @@ a.view-all {
     color: var(--text-main);
     background-color: var(--highlight-bg);
     box-shadow: 0 0 0 0.08em var(--highlight-bg);
+}
+
+.memorize-mode-btn {
+    font-size: 1rem;
+    line-height: 1;
+    opacity: 0.72;
+    text-decoration: none !important;
+    box-shadow: none !important;
+}
+
+.memorize-mode-btn:hover,
+.memorize-mode-btn.active {
+    opacity: 1;
+}
+
+.memorize-level-controls .btn {
+    font-size: 0.8rem;
+}
+
+.memorize-rendered-lines {
+    color: var(--text-main);
+    font-family: var(--font-serif);
+    font-size: 1.1rem;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    margin: 0;
+    word-break: break-word;
+    column-fill: balance;
+}
+
+.memorize-line {
+    font-size: inherit;
+    min-height: 1.75em;
+    line-height: inherit;
+    border-radius: 0.2rem;
+    outline-offset: 2px;
+    cursor: pointer;
+    break-inside: avoid;
+}
+
+.memorize-line-empty {
+    min-height: 1.75em;
+}
+
+.memorize-token {
+    position: relative;
+    color: var(--quiz-hidden-bg);
+    background-color: var(--quiz-hidden-bg);
+    cursor: pointer;
+}
+
+.memorize-whole-line {
+    position: relative;
+    color: var(--quiz-hidden-bg);
+    background: var(--quiz-hidden-bg);
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    cursor: pointer;
+}
+
+.memorize-token:focus-visible {
+    outline: 2px solid var(--accent-color);
+}
+
+.memorize-char.is-visible,
+.memorize-char:hover {
+    color: var(--text-main);
+    background: transparent;
+}
+
+.memorize-line.is-revealed .memorize-token,
+.memorize-line.is-revealed .memorize-hidden-token,
+.memorize-line.is-revealed .memorize-whole-line {
+    color: var(--text-main);
+    background: var(--highlight-bg);
+    box-shadow: 0 0 0 0.08em var(--highlight-bg);
+}
+
+.memorize-line.is-revealed .memorize-char {
+    color: var(--text-main);
 }
 
 .epub-author-item {

@@ -683,6 +683,83 @@ class PoemApp {
         return stanzas.flatMap((stanza, i) => i ? ['', ...stanza] : stanza);
     }
 
+    /** Создаёт строки произведения для выбранного уровня выучивания. */
+    renderMemorizeLines(text, level) {
+        const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+        return lines.map((line, lineIndex) => {
+            if (!line) return '<div class="memorize-line memorize-line-empty" aria-hidden="true"></div>';
+            if (level === 1) {
+                const characters = Array.from(line).map(character => `<span class="memorize-char">${escapeHtml(character)}</span>`).join('');
+                return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть"><span class="memorize-whole-line">${characters}</span></div>`;
+            }
+            const tokens = line.match(/\s+|[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*|[^\s]/gu) || [];
+            let hasLineInitial = false;
+            const parts = tokens.map(token => {
+                if (/^\s+$/u.test(token)) return escapeHtml(token);
+                const isWord = /^[\p{L}\p{M}\p{N}]/u.test(token);
+                if (level >= 3 && !isWord) {
+                    return `<span class="memorize-punctuation">${Array.from(token).map(character => `<span class="memorize-char is-visible">${escapeHtml(character)}</span>`).join('')}</span>`;
+                }
+                const characters = Array.from(token);
+                if (!isWord) {
+                    return `<span class="memorize-token memorize-hidden-token">${characters.map(character => `<span class="memorize-char">${escapeHtml(character)}</span>`).join('')}</span>`;
+                }
+                const showInitial = level === 5 || (level === 4 && !hasLineInitial);
+                if (level === 4 && showInitial) hasLineInitial = true;
+                return `<span class="memorize-token" tabindex="0" aria-label="Скрытое слово">${characters.map((character, index) => `<span class="memorize-char${showInitial && index === 0 ? ' is-visible' : ''}">${escapeHtml(character)}</span>`).join('')}</span>`;
+            }).join('');
+            return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть">${parts}</div>`;
+        }).join('');
+    }
+
+    /** Перерисовывает строки выучивания на выбранном уровне. */
+    setMemorizeLevel($card, level) {
+        const originals = $card.data('memorize-originals');
+        if (!originals) return;
+        $card.find('.memorize-level-input').prop('checked', false).filter(`[value="${level}"]`).prop('checked', true);
+        $card.find('.memorize-rendered-lines').each((index, element) => {
+            element.innerHTML = this.renderMemorizeLines(originals[index]?.text || '', level);
+            element.dataset.level = String(level);
+        });
+        this.updatePoemLineBreakMarkers();
+    }
+
+    /** Включает или выключает режим выучивания в карточке произведения. */
+    toggleMemorizeMode($card) {
+        const $button = $card.find('.memorize-mode-btn');
+        const $controls = $card.find('.memorize-level-controls');
+        if ($card.data('memorize-originals')) {
+            const originals = $card.data('memorize-originals');
+            $card.find('.poem-text-container').each((index, element) => {
+                element.innerHTML = originals[index]?.html || '';
+            });
+            $card.removeData('memorize-originals');
+            $controls.addClass('d-none');
+            $button.removeClass('active').attr('aria-pressed', 'false').attr('title', 'Режим выучивания');
+            this.applyColumns();
+            this.updatePoemLineBreakMarkers();
+            return;
+        }
+
+        const $containers = $card.find('.poem-text-container');
+        if (!$containers.length) return;
+        const originals = $containers.toArray().map(element => {
+            element.querySelectorAll('.poem-line-break-marker, .poem-stanza-number').forEach(marker => marker.remove());
+            const poemContent = element.querySelector('.poem-content');
+            const columnsClass = Array.from(poemContent?.classList || []).filter(className => /^cols-[1-4]$/.test(className)).join(' ');
+            return {html: element.innerHTML, text: element.innerText || element.textContent || '', columnsClass};
+        });
+        $card.data('memorize-originals', originals);
+        $containers.each((index, element) => {
+            element.innerHTML = `<div class="memorize-rendered-lines ${originals[index].columnsClass}">${this.renderMemorizeLines(originals[index].text, 1)}</div>`;
+        });
+        $controls.removeClass('d-none');
+        $controls.find('.memorize-level-input').prop('checked', false).filter('[value="1"]').prop('checked', true);
+        $button.addClass('active').attr('aria-pressed', 'true').attr('title', 'Выйти из режима выучивания');
+        this.applyColumns();
+        this.updatePoemLineBreakMarkers();
+    }
+
     /** Выбирает короткий фрагмент вокруг случайной строки, сохраняя пустые строки между строфами. */
     getQuizExcerpt(lines) {
         const contentIndexes = lines
@@ -826,7 +903,7 @@ class PoemApp {
         // Parallel-режим — стандартные колонки не применяются
         if (columns === 'parallel') {
             $('.poem-card').each((_, card) => {
-                $(card).find('.poem-content').removeClass('cols-1 cols-2 cols-3 cols-4');
+                $(card).find('.poem-content, .memorize-rendered-lines').removeClass('cols-1 cols-2 cols-3 cols-4');
             });
             return;
         }
@@ -834,19 +911,19 @@ class PoemApp {
         const maxColumns = parseInt(columns, 10) || 1;
 
         $('.poem-card').each((_, card) => {
-            const $content = $(card).find('.poem-content');
+            const $content = $(card).find('.poem-content, .memorize-rendered-lines');
             if (!$content.length) return;
 
-            $content.removeClass('cols-1 cols-2 cols-3 cols-4');
-            const lineCount = $content.text().trim().split('\n').length;
-
-            let targetCols;
-            if (lineCount > 50) targetCols = 4;
-            else if (lineCount > 32) targetCols = 3;
-            else if (lineCount >= 16) targetCols = 2;
-            else targetCols = 1;
-
-            $content.addClass(`cols-${Math.min(targetCols, maxColumns)}`);
+            $content.each((_, element) => {
+                const $element = $(element).removeClass('cols-1 cols-2 cols-3 cols-4');
+                const lineCount = $element.text().trim().split('\n').length;
+                let targetCols;
+                if (lineCount > 50) targetCols = 4;
+                else if (lineCount > 32) targetCols = 3;
+                else if (lineCount >= 16) targetCols = 2;
+                else targetCols = 1;
+                $element.addClass(`cols-${Math.min(targetCols, maxColumns)}`);
+            });
         });
     }
 
@@ -1035,7 +1112,7 @@ class PoemApp {
         const parentBorderLeft = Number.parseFloat(window.getComputedStyle(markersParent).borderLeftWidth) || 0;
         const EPSILON = 4;
 
-        container.querySelectorAll('.poem-line').forEach(line => {
+        container.querySelectorAll('.poem-line, .memorize-line').forEach(line => {
             const rects = [];
             const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT, null, false);
             let textNode;
@@ -1117,7 +1194,7 @@ class PoemApp {
 
     /** Обновляет маркеры переноса для всех видимых карточек. */
     updatePoemLineBreakMarkers() {
-        $('.poem-content').each((_, el) => this.markPoemLineBreaks($(el)));
+        $('.poem-content, .memorize-rendered-lines').each((_, el) => this.markPoemLineBreaks($(el)));
     }
 
     /** Инициализирует ResizeObserver для автообновления маркеров. */
@@ -1762,6 +1839,22 @@ class PoemApp {
      * ссылки, закладки, HTML-режим, случайное произведение.
      */
     bindPostEvents() {
+        $(document).on('click', '.memorize-mode-btn', (e) => {
+            e.preventDefault();
+            this.toggleMemorizeMode($(e.currentTarget).closest('.poem-card'));
+        });
+        $(document).on('change', '.memorize-level-input', (e) => {
+            this.setMemorizeLevel($(e.currentTarget).closest('.poem-card'), Number(e.currentTarget.value));
+        });
+        $(document).on('click', '.memorize-line', (e) => {
+            $(e.currentTarget).toggleClass('is-revealed');
+        });
+        $(document).on('keydown', '.memorize-line', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            $(e.currentTarget).toggleClass('is-revealed');
+        });
+
         $(document).on('input', '#postTitle', (e) => {
             const limitedTitle = this._limitPostTitle(e.currentTarget.value);
             if (limitedTitle !== e.currentTarget.value) {

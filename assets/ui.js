@@ -660,6 +660,10 @@ class PoemUI {
             </div>
             <div class="d-flex align-items-center gap-2">
               ${post.year ? `<span class="poem-year-tag">${post.year} г ${writtenYears ? `, ${writtenYears} ${yearsWord}` : ''}</span>` : ''}
+              <div class="btn-group btn-group-sm memorize-level-controls d-none" role="group" aria-label="Уровень выучивания">
+                ${[1, 2, 3, 4, 5].map(level => `<input type="radio" class="btn-check memorize-level-input" name="memorizeLevel-${escapeHtml(post.id)}" id="memorizeLevel-${escapeHtml(post.id)}-${level}" value="${level}"${level === 1 ? ' checked' : ''}><label class="btn btn-vintage-outline py-0 px-2" for="memorizeLevel-${escapeHtml(post.id)}-${level}" title="Уровень ${level}">${level}</label>`).join('')}
+              </div>
+              <button type="button" class="btn btn-link text-muted p-0 memorize-mode-btn svg-button" data-post-id="${post.id}" title="Режим выучивания" aria-label="Режим выучивания">🧠</button>
               <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" data-post-id="${post.id}" title="Редактировать">✏️</button>
             </div>
           </div>
