@@ -743,18 +743,31 @@ class PoemApp {
                 if (!isWord) {
                     return `<span class="memorize-token memorize-hidden-token">${characters.map(character => `<span class="memorize-char">${escapeHtml(character)}</span>`).join('')}</span>`;
                 }
-                const showInitial = level === 5 || (level === 4 && !hasLineInitial);
+                const showInitial = level >= 5 || (level === 4 && !hasLineInitial);
+                const showLast = level >= 6 && characters.length > 1;
                 if (level === 4 && showInitial) hasLineInitial = true;
-                return `<span class="memorize-token" tabindex="0" aria-label="Скрытое слово">${characters.map((character, index) => `<span class="memorize-char${showInitial && index === 0 ? ' is-visible' : ''}">${escapeHtml(character)}</span>`).join('')}</span>`;
+                return `<span class="memorize-token" tabindex="0" aria-label="Скрытое слово">${characters.map((character, index) => {
+                    const visible = (showInitial && index === 0) || (showLast && index === characters.length - 1);
+                    return `<span class="memorize-char${visible ? ' is-visible' : ''}">${escapeHtml(character)}</span>`;
+                }).join('')}</span>`;
             }).join('');
             return `<div class="memorize-line" role="button" tabindex="0" aria-label="Строка ${lineIndex + 1}: нажмите, чтобы показать или скрыть"${stanzaAttrs}>${parts}</div>`;
         }).join('');
+    }
+
+    /** Возвращает сохранённый уровень заучивания, отбрасывая некорректные значения. */
+    getSavedMemorizeLevel() {
+        const saved = Number(localStorage.getItem(STORAGE_KEYS.MEMORIZE_LEVEL));
+        return Number.isInteger(saved) && saved >= 1 && saved <= 6
+            ? saved
+            : STORAGE_DEFAULTS.MEMORIZE_LEVEL;
     }
 
     /** Перерисовывает строки выучивания на выбранном уровне. */
     setMemorizeLevel($card, level) {
         const originals = $card.data('memorize-originals');
         if (!originals) return;
+        localStorage.setItem(STORAGE_KEYS.MEMORIZE_LEVEL, String(level));
         $card.find('.memorize-level-input').prop('checked', false).filter(`[value="${level}"]`).prop('checked', true);
         $card.find('.memorize-rendered-lines').each((index, element) => {
             element.innerHTML = this.renderMemorizeLines(originals[index]?.text || '', level);
@@ -773,8 +786,8 @@ class PoemApp {
                 element.innerHTML = originals[index]?.html || '';
             });
             $card.removeData('memorize-originals');
-            $controls.addClass('d-none');
-            $button.removeClass('active').attr('aria-pressed', 'false').attr('title', 'Режим выучивания');
+            $controls.removeClass('is-expanded');
+            $button.removeClass('active').attr('aria-pressed', 'false').attr('title', 'Заучивание');
             this.applyColumns();
             this.updatePoemLineBreakMarkers();
             return;
@@ -789,12 +802,13 @@ class PoemApp {
             return {html: element.innerHTML, text: element.innerText || element.textContent || '', columnsClass};
         });
         $card.data('memorize-originals', originals);
+        const level = this.getSavedMemorizeLevel();
         $containers.each((index, element) => {
-            element.innerHTML = `<div class="memorize-rendered-lines ${originals[index].columnsClass}">${this.renderMemorizeLines(originals[index].text, 1)}</div>`;
+            element.innerHTML = `<div class="memorize-rendered-lines ${originals[index].columnsClass}">${this.renderMemorizeLines(originals[index].text, level)}</div>`;
         });
-        $controls.removeClass('d-none');
-        $controls.find('.memorize-level-input').prop('checked', false).filter('[value="1"]').prop('checked', true);
-        $button.addClass('active').attr('aria-pressed', 'true').attr('title', 'Выйти из режима выучивания');
+        $controls.addClass('is-expanded');
+        $controls.find('.memorize-level-input').prop('checked', false).filter(`[value="${level}"]`).prop('checked', true);
+        $button.addClass('active').attr('aria-pressed', 'true').attr('title', 'Выйти из заучивания');
         this.applyColumns();
         this.updatePoemLineBreakMarkers();
     }
@@ -957,9 +971,11 @@ class PoemApp {
                 const $element = $(element).removeClass('cols-1 cols-2 cols-3 cols-4');
 
                 // В режиме выучивания строки — блочные div'ы, поэтому .text() склеивает их без \n.
-                // Считаем по элементам строк; для обычного режима остаётся запасной вариант по тексту.
-                const poemLines = element.querySelectorAll('.poem-line, .memorize-line');
-                const lineCount = poemLines.length || $element.text().trim().split('\n').filter(Boolean).length;
+                // Для обычного режима считаем по тексту pre (переводы строк сохраняются), как до режима выучивания.
+                const memorizeLines = element.querySelectorAll('.memorize-line');
+                const lineCount = memorizeLines.length
+                    ? memorizeLines.length
+                    : $element.text().trim().split('\n').length;
 
                 let targetCols;
                 if (lineCount > 50) targetCols = 4;

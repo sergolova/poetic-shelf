@@ -660,10 +660,10 @@ class PoemUI {
             </div>
             <div class="d-flex align-items-center gap-2">
               ${post.year ? `<span class="poem-year-tag">${post.year} г ${writtenYears ? `, ${writtenYears} ${yearsWord}` : ''}</span>` : ''}
-              <div class="btn-group btn-group-sm memorize-level-controls d-none" role="group" aria-label="Уровень выучивания">
-                ${[1, 2, 3, 4, 5].map(level => `<input type="radio" class="btn-check memorize-level-input" name="memorizeLevel-${escapeHtml(post.id)}" id="memorizeLevel-${escapeHtml(post.id)}-${level}" value="${level}"${level === 1 ? ' checked' : ''}><label class="btn btn-vintage-outline py-0 px-2" for="memorizeLevel-${escapeHtml(post.id)}-${level}" title="Уровень ${level}">${level}</label>`).join('')}
+              <div class="btn-group btn-group-sm memorize-level-controls" role="group" aria-label="Уровень выучивания">
+                ${[1, 2, 3, 4, 5, 6].map(level => `<input type="radio" class="btn-check memorize-level-input" name="memorizeLevel-${escapeHtml(post.id)}" id="memorizeLevel-${escapeHtml(post.id)}-${level}" value="${level}"${level === 1 ? ' checked' : ''}><label class="btn btn-vintage-outline py-0 px-2" for="memorizeLevel-${escapeHtml(post.id)}-${level}" title="Уровень ${level}">${level}</label>`).join('')}
               </div>
-              <button type="button" class="btn btn-link text-muted p-0 memorize-mode-btn svg-button" data-post-id="${post.id}" title="Режим выучивания" aria-label="Режим выучивания">🧠</button>
+              <button type="button" class="btn btn-link text-muted p-0 memorize-mode-btn svg-button" data-post-id="${post.id}" title="Заучивание" aria-label="Заучивание">🧠</button>
               <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" data-post-id="${post.id}" title="Редактировать">✏️</button>
             </div>
           </div>
@@ -1172,11 +1172,40 @@ class PoemUI {
         const player = document.createElement('div');
         player.className = 'link-yt-player';
         const iframe = document.createElement('iframe');
-        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&loop=1&playlist=${videoId}&cc_load_policy=0`;
+        const origin = window.location.origin;
+        const originParam = (origin && origin !== 'null') ? `&origin=${encodeURIComponent(origin)}` : '';
+        iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&loop=1&playlist=${videoId}&cc_load_policy=0&enablejsapi=1${originParam}`;
         iframe.title = `YouTube: ${link.textContent.trim()}`;
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         iframe.allowFullscreen = true;
+
+        // Запасной повтор через JS API: параметр loop у embed работает ненадёжно,
+        // поэтому по окончании видео (state=0) перематываем в начало и запускаем снова.
+        const onMessage = (e) => {
+            if (!player.isConnected) {
+                window.removeEventListener('message', onMessage);
+                return;
+            }
+            if (e.source !== iframe.contentWindow) return;
+            let data = e.data;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch { return; }
+            }
+            if (!data || typeof data !== 'object') return;
+            const state = data?.info?.playerState ?? (data?.event === 'onStateChange' ? data.info : undefined);
+            if (state === 0) {
+                iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
+                iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
+            }
+        };
+        window.addEventListener('message', onMessage);
+        iframe.addEventListener('load', () => {
+            // Подписка на события плеера (протокол YouTube iframe widget).
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
+        });
+
         player.appendChild(iframe);
         const closeButton = document.createElement('button');
         closeButton.type = 'button';

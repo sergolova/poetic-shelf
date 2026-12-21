@@ -92,7 +92,10 @@ const STORAGE_KEYS = {
     TITLE_INDEX: 'poeticTitleIndex',
 
     /** Индекс последнего показанного поэтического подзаголовка. */
-    SUBTITLE_INDEX: 'poeticSubtitleIndex'
+    SUBTITLE_INDEX: 'poeticSubtitleIndex',
+
+    /** Последний выбранный уровень заучивания (1..6). */
+    MEMORIZE_LEVEL: 'memorizeLevel'
 };
 
 /** Допустимые значения THEME. */
@@ -146,7 +149,8 @@ const STORAGE_DEFAULTS = {
     COLUMNS: COLUMNS.ONE,
     AUTHOR_SORT: SORT_AUTHORS.ALPHABET,
     TIMELINE_VIEW: TIMELINE_VIEWS.HISTOGRAM,
-    TIMELINE_START_YEAR: null
+    TIMELINE_START_YEAR: null,
+    MEMORIZE_LEVEL: 1
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

@@ -177,9 +177,12 @@ body.font-small .one-line-quiz-excerpt {
 
 body.font-large .poem-content,
 body.font-large .memorize-rendered-lines,
-body.font-large .poem-note-content,
 body.font-large .one-line-quiz-excerpt {
     font-size: 1.4rem;
+}
+
+body.font-large .poem-note-content {
+    font-size: 1.2rem;
 }
 
 /* Колонки */
@@ -383,6 +386,10 @@ body.is-resizing {
 @media (prefers-reduced-motion: reduce) {
     .file-save-pulse {
         animation: none;
+    }
+    .memorize-level-controls,
+    .memorize-char {
+        transition: none;
     }
 }
 
@@ -2065,6 +2072,23 @@ a.view-all {
     opacity: 1;
 }
 
+/* Панель уровней выдвигается вправо за 0.5 с вместо мгновенного появления. */
+.memorize-level-controls {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+    /*overflow: hidden;*/
+    visibility: hidden;
+    transition: max-width 0.5s ease, margin-left 0.5s ease, opacity 0.5s ease, visibility 0.5s ease;
+}
+
+.memorize-level-controls.is-expanded {
+    max-width: 20rem;
+    margin-left: 0.5rem;
+    opacity: 1;
+    visibility: visible;
+}
+
 .memorize-level-controls .btn {
     font-size: 0.8rem;
 }
@@ -2112,6 +2136,17 @@ a.view-all {
 
 .memorize-token:focus-visible {
     outline: 2px solid var(--accent-color);
+}
+
+/* Буква появляется мгновенно, а при уходе курсора гаснет плавно за 0.3 с. */
+.memorize-char {
+    transition: color 0.3s ease, background-color 0.3s ease;
+}
+
+/* Наведение берёт переход из этого правила: transition: none даёт мгновенный показ,
+   а снятие :hover возвращает переход из базового правила и плавное затухание. */
+.memorize-char:hover {
+    transition: none;
 }
 
 .memorize-char.is-visible,
