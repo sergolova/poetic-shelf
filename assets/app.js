@@ -828,14 +828,118 @@ class PoemApp {
         return lines.slice(start, end + 1);
     }
 
+    /** Возвращает сохранённый набор тегов для викторины (null = без фильтра). */
+    getSavedQuizTags() {
+        const raw = localStorage.getItem(STORAGE_KEYS.QUIZ_TAGS);
+        if (!raw) return null;
+        try {
+            const parsed = JSON.parse(raw);
+            if (!Array.isArray(parsed)) return null;
+            const tags = parsed.filter(tag => typeof tag === 'string' && tag.trim());
+            return tags.length ? tags : null;
+        } catch (error) {
+            return null;
+        }
+    }
+
+    /** Сохраняет набор тегов для викторины (null/пусто = без фильтра). */
+    saveQuizTags(tags) {
+        const clean = Array.isArray(tags)
+            ? tags.filter(tag => typeof tag === 'string' && tag.trim())
+            : [];
+        if (!clean.length) {
+            localStorage.removeItem(STORAGE_KEYS.QUIZ_TAGS);
+            return;
+        }
+        localStorage.setItem(STORAGE_KEYS.QUIZ_TAGS, JSON.stringify(clean));
+    }
+
+    /** Возвращает теги, выбранные для викторины, с учётом реально существующих тегов. */
+    getActiveQuizTags() {
+        const saved = this.getSavedQuizTags();
+        if (!saved) return [];
+        const available = new Map(this.store.getPostTagCounts().map(([tag]) => [tag.toLocaleLowerCase(), tag]));
+        const active = [];
+        for (const tag of saved) {
+            const canonical = available.get(String(tag).toLocaleLowerCase());
+            if (canonical && !active.includes(canonical)) active.push(canonical);
+        }
+        if (active.length !== saved.length) this.saveQuizTags(active.length ? active : null);
+        return active;
+    }
+
+    /** Обновляет список тегов и подпись в фильтре викторины. */
+    renderQuizTagFilter() {
+        const $menu = $('#oneLineQuizTagMenu');
+        const $label = $('#oneLineQuizTagToggleLabel');
+        if (!$menu.length || !$label.length) return;
+
+        const tags = this.store.getPostTagCounts().map(([tag, count]) => ({tag, count}));
+        const active = new Set(this.getActiveQuizTags().map(tag => tag.toLocaleLowerCase()));
+        const hasFilter = active.size > 0;
+
+        if (!tags.length) {
+            $menu.html('<div class="one-line-quiz-tag-empty text-muted small px-2 py-1">Тегов пока нет</div>');
+            $label.text('Все теги');
+            $('#oneLineQuizTagToggle').prop('disabled', true).attr('title', 'В библиотеке пока нет тегов');
+            return;
+        }
+
+        $('#oneLineQuizTagToggle').prop('disabled', false).removeAttr('title');
+        $menu.html(tags.map(({tag, count}) => {
+            const safeTag = escapeHtml(tag);
+            const checked = active.has(tag.toLocaleLowerCase()) ? ' checked' : '';
+            return `<label class="one-line-quiz-tag-option">
+                <input type="checkbox" class="one-line-quiz-tag-checkbox" value="${safeTag}"${checked}>
+                <span>#${safeTag} <span class="text-muted">(${count})</span></span>
+            </label>`;
+        }).join(''));
+
+        if (!hasFilter) {
+            $label.text('Все теги');
+        } else if (active.size === 1) {
+            const [only] = this.getActiveQuizTags();
+            $label.text(`#${only}`);
+        } else {
+            $label.text(`Тегов выбрано: ${active.size}`);
+        }
+    }
+
+    /** Собирает выбранные в меню викторины теги и сохраняет их. */
+    syncQuizTagFilterFromMenu() {
+        const selected = $('#oneLineQuizTagMenu .one-line-quiz-tag-checkbox:checked')
+            .map((_, input) => $(input).val()).get();
+        this.saveQuizTags(selected);
+        this.renderQuizTagFilter();
+    }
+
+    /** Оборачивает текст в скрытую плашку с посимвольным показом по наведению. */
+    renderQuizSecretText(text) {
+        const chars = Array.from(String(text || '')).map(character =>
+            `<span class="memorize-char">${escapeHtml(character)}</span>`
+        ).join('');
+        return `<span class="one-line-quiz-secret">${chars}</span>`;
+    }
+
     /** Открывает случайный фрагмент для проверки знания произведений. */
     showOneLineQuiz() {
+        this.renderQuizTagFilter();
+        const activeTags = new Set(this.getActiveQuizTags().map(tag => tag.toLocaleLowerCase()));
+        const hasTagFilter = activeTags.size > 0;
+
         const entries = (this.store.data.authors || []).flatMap(author =>
-            (author.posts || []).map(post => ({author, post, lines: this.getQuizPoemStanzas(post)}))
+            (author.posts || [])
+                .filter(post => {
+                    if (!hasTagFilter) return true;
+                    return this.store.getPostTags(post).some(tag => activeTags.has(tag.toLocaleLowerCase()));
+                })
+                .map(post => ({author, post, lines: this.getQuizPoemStanzas(post)}))
                 .filter(entry => entry.lines.some(line => line))
         );
         if (!entries.length) {
-            alert('В каталоге нет произведений с текстом.');
+            alert(hasTagFilter
+                ? 'По выбранным тегам нет произведений с текстом.'
+                : 'В каталоге нет произведений с текстом.');
             return;
         }
 
@@ -853,17 +957,16 @@ class PoemApp {
         this._oneLineQuizLastKey = `${author.id}:${post.id}`;
         const contentIndexes = excerpt.map((line, index) => (line ? index : -1)).filter(index => index >= 0);
         const visibleLineIndex = contentIndexes[Math.floor(Math.random() * contentIndexes.length)];
-        $('#oneLineQuizAuthor').html(`<span class="one-line-quiz-secret">${escapeHtml(author.firstName + ' ' + author.lastName)}</span>`);
-        $('#oneLineQuizTitle').html(`<span class="one-line-quiz-secret">${escapeHtml(post.title || 'Без названия')}</span>`);
+        $('#oneLineQuizAuthor').html(this.renderQuizSecretText((author.firstName + ' ' + author.lastName).trim()));
+        $('#oneLineQuizTitle').html(this.renderQuizSecretText(post.title || 'Без названия'));
         $('#oneLineQuizExcerpt').html(excerpt.map((line, index) => {
             if (!line) return '<div class="one-line-quiz-line one-line-quiz-gap" aria-hidden="true"></div>';
             return `<div class="one-line-quiz-line">${index === visibleLineIndex
                 ? escapeHtml(line)
-                : `<span class="one-line-quiz-secret">${escapeHtml(line)}</span>`}</div>`;
+                : this.renderQuizSecretText(line)}</div>`;
         }).join(''));
         $('#oneLineQuizOpenPost')
             .text('Перейти')
-            .attr('title', post.title || 'Полное произведение')
             .attr('data-author-id', author.id)
             .attr('data-post-id', post.id);
 
@@ -2276,6 +2379,22 @@ class PoemApp {
         $('#oneLineQuizRevealBtn').on('click', () => {
             $('#oneLineQuizModal .one-line-quiz-secret').addClass('is-revealed');
         });
+
+        $('#oneLineQuizTagToggle').on('click', () => {
+            const $menu = $('#oneLineQuizTagMenu');
+            const willOpen = $menu.hasClass('d-none');
+            $menu.toggleClass('d-none', !willOpen);
+            $('#oneLineQuizTagToggle').attr('aria-expanded', String(willOpen));
+        });
+        $(document).on('change', '.one-line-quiz-tag-checkbox', () => {
+            this.syncQuizTagFilterFromMenu();
+        });
+        $(document).on('click', (e) => {
+            const $filter = $(e.target).closest('.one-line-quiz-tag-filter');
+            if ($filter.length) return;
+            $('#oneLineQuizTagMenu').addClass('d-none');
+            $('#oneLineQuizTagToggle').attr('aria-expanded', 'false');
+        });
         $('#oneLineQuizOpenPost').on('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
@@ -2321,6 +2440,8 @@ class PoemApp {
             dragOffsetX = 0;
             dragOffsetY = 0;
             $quizDialog.css('transform', '').removeClass('is-dragging');
+            $('#oneLineQuizTagMenu').addClass('d-none');
+            $('#oneLineQuizTagToggle').attr('aria-expanded', 'false');
         });
     }
 

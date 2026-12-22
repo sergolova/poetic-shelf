@@ -270,10 +270,17 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title font-display fw-bold mb-0" id="oneLineQuizModalLabel">Стихи сами себя не вспомнят</h5>
-                <span class="one-line-quiz-drag-handle" title="Перетащить окно" aria-hidden="true"></span>
+                <span class="one-line-quiz-drag-handle" aria-hidden="true"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть"></button>
             </div>
             <div class="modal-body text-start">
+                <div class="one-line-quiz-tag-filter mb-3">
+<!--                    <label class="form-label small text-muted mb-1" id="oneLineQuizTagLabel">Теги для выборки</label>-->
+                    <button type="button" class="one-line-quiz-tag-toggle" id="oneLineQuizTagToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="oneLineQuizTagMenu">
+                        <span class="one-line-quiz-tag-toggle-label" id="oneLineQuizTagToggleLabel">Все теги</span>
+                    </button>
+                    <div class="one-line-quiz-tag-menu d-none" id="oneLineQuizTagMenu" role="group" aria-labelledby="oneLineQuizTagLabel"></div>
+                </div>
                 <div class="poem-title one-line-quiz-author mb-2" id="oneLineQuizAuthor"></div>
                 <div class="one-line-quiz-title mb-1" id="oneLineQuizTitle"></div>
                 <div class="one-line-quiz-excerpt" id="oneLineQuizExcerpt" aria-label="Фрагмент произведения"></div>

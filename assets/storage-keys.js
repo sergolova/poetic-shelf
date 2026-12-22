@@ -95,7 +95,10 @@ const STORAGE_KEYS = {
     SUBTITLE_INDEX: 'poeticSubtitleIndex',
 
     /** Последний выбранный уровень заучивания (1..6). */
-    MEMORIZE_LEVEL: 'memorizeLevel'
+    MEMORIZE_LEVEL: 'memorizeLevel',
+
+    /** Теги для отбора в режиме «Стихи сами себя не вспомнят»: string[] | null. */
+    QUIZ_TAGS: 'oneLineQuizTags'
 };
 
 /** Допустимые значения THEME. */
@@ -150,7 +153,8 @@ const STORAGE_DEFAULTS = {
     AUTHOR_SORT: SORT_AUTHORS.ALPHABET,
     TIMELINE_VIEW: TIMELINE_VIEWS.HISTOGRAM,
     TIMELINE_START_YEAR: null,
-    MEMORIZE_LEVEL: 1
+    MEMORIZE_LEVEL: 1,
+    QUIZ_TAGS: null
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

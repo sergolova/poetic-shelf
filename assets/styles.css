@@ -2020,32 +2020,84 @@ a.view-all {
     transition: none !important;
 }
 
+.one-line-quiz-tag-filter {
+    position: relative;
+}
+
+.one-line-quiz-tag-toggle {
+    width: 100%;
+    text-align: left;
+    padding: 0.35rem 0.65rem;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    color: var(--text-main);
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.one-line-quiz-tag-toggle:hover {
+    border-color: var(--accent-color);
+}
+
+.one-line-quiz-tag-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 0.35rem 0;
+    border: 1px solid var(--border-color);
+    background: var(--bg-card);
+    box-shadow: 0 8px 20px var(--shadow-color);
+}
+
+.one-line-quiz-tag-option {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.65rem;
+    cursor: pointer;
+    font-size: 0.9rem;
+    color: var(--text-main);
+}
+
+.one-line-quiz-tag-option:hover {
+    background: var(--highlight-bg);
+}
+
+.one-line-quiz-tag-option input {
+    margin: 0;
+}
+
 .one-line-quiz-excerpt {
     padding: 0.5rem 1rem;
     background-color: var(--bg-card);
     font-family: var(--font-reading, Georgia, serif);
     font-size: 1.1rem;
-    line-height: 1.8;
+    line-height: 1.5;
     overflow-wrap: anywhere;
     text-align: left;
     border-left: 3px solid var(--highlight-bg);
 }
 
 .one-line-quiz-line {
-    min-height: 1.8em;
+    min-height: 1.5em;
     user-select: text;
 }
 
 .one-line-quiz-gap {
-    min-height: 0.9em;
+    min-height: 0.75em;
 }
 
 .one-line-quiz-secret {
     color: var(--quiz-hidden-bg);
     background-color: var(--quiz-hidden-bg);
-    border-radius: 0.2em;
-    box-shadow: 0 0 0 0.08em var(--quiz-hidden-bg);
+    border-radius: 0;
+    box-shadow: none;
     user-select: text;
+    cursor: pointer;
 }
 
 .one-line-quiz-secret::selection {
@@ -2057,6 +2109,25 @@ a.view-all {
     color: var(--text-main);
     background-color: var(--highlight-bg);
     box-shadow: 0 0 0 0.08em var(--highlight-bg);
+}
+
+/* Символы внутри скрытых плашек викторины ведут себя как в режиме заучивания:
+   наведение показывает символ сразу, уход мыши скрывает с задержкой. */
+.one-line-quiz-secret .memorize-char {
+    color: inherit;
+    background-color: transparent;
+}
+
+.one-line-quiz-secret:not(.is-revealed) .memorize-char:hover,
+.one-line-quiz-secret:not(.is-revealed) .memorize-char.is-visible {
+    color: var(--text-main);
+    background: transparent;
+}
+
+.one-line-quiz-secret.is-revealed .memorize-char {
+    color: var(--text-main);
+    background: transparent;
+    transition: none;
 }
 
 .memorize-mode-btn {
@@ -2072,21 +2143,32 @@ a.view-all {
     opacity: 1;
 }
 
-/* Панель уровней выдвигается вправо за 0.5 с вместо мгновенного появления. */
+/* Панель уровней выдвигается вправо за 0.5 с вместо мгновенного появления.
+   overflow: clip обрезает содержимое по нулевой ширине, не создавая скролл-
+   контейнер; overflow-clip-margin даёт 2px запаса, чтобы скруглённые углы
+   кнопок не срезались (при overflow:hidden этот запас недоступен).
+   Отрицательный margin-inline компенсирует gap родительского flex-контейнера,
+   пока панель свёрнута, иначе невидимый элемент раздвигает шапку. */
 .memorize-level-controls {
     max-width: 0;
-    margin-left: 0;
+    min-width: 0;
+    margin-inline: -0.5rem;
     opacity: 0;
-    /*overflow: hidden;*/
+    overflow: hidden;
+    overflow: clip;
+    overflow-clip-margin: 0;
     visibility: hidden;
-    transition: max-width 0.5s ease, margin-left 0.5s ease, opacity 0.5s ease, visibility 0.5s ease;
+    pointer-events: none;
+    transition: max-width 0.5s ease, margin-inline 0.5s ease, opacity 0.5s ease, visibility 0.5s ease;
 }
 
 .memorize-level-controls.is-expanded {
     max-width: 20rem;
-    margin-left: 0.5rem;
+    margin-inline: 0;
     opacity: 1;
+    overflow-clip-margin: 2px;
     visibility: visible;
+    pointer-events: auto;
 }
 
 .memorize-level-controls .btn {
