@@ -101,7 +101,13 @@ const STORAGE_KEYS = {
     QUIZ_TAGS: 'oneLineQuizTags',
 
     /** Громкость встроенного YouTube-плеера (0..100). */
-    YT_VOLUME: 'ytPlayerVolume'
+    YT_VOLUME: 'ytPlayerVolume',
+
+    /** Ширина встроенного YouTube-плеера (px). */
+    YT_PLAYER_WIDTH: 'ytPlayerWidth',
+
+    /** Высота встроенного YouTube-плеера (px). */
+    YT_PLAYER_HEIGHT: 'ytPlayerHeight'
 };
 
 /** Допустимые значения THEME. */
@@ -158,7 +164,9 @@ const STORAGE_DEFAULTS = {
     TIMELINE_START_YEAR: null,
     MEMORIZE_LEVEL: 1,
     QUIZ_TAGS: null,
-    YT_VOLUME: 100
+    YT_VOLUME: 100,
+    YT_PLAYER_WIDTH: null,
+    YT_PLAYER_HEIGHT: null
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

@@ -1123,19 +1123,77 @@ a.view-all {
 }
 
 .link-yt-player {
-    flex: 0 0 100%;
+    position: relative;
     width: min(560px, 70%);
-    max-width: 70%;
+    max-width: 100%;
+    min-width: 280px;
     margin-top: 0.5rem;
+    box-sizing: border-box;
+}
+
+.link-yt-frame-wrap {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    min-height: 158px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #000;
+}
+
+.link-yt-player.is-resized .link-yt-frame-wrap {
+    aspect-ratio: auto;
 }
 
 .link-yt-player iframe {
     display: block;
     width: 100%;
+    height: 100%;
     aspect-ratio: 16 / 9;
     border: 0;
-    border-radius: 8px;
     background: #000;
+}
+
+.link-yt-player.is-resized iframe {
+    aspect-ratio: auto;
+}
+
+.link-yt-resize-handle {
+    position: absolute;
+    z-index: 2;
+    touch-action: none;
+}
+
+.link-yt-resize-handle-right {
+    top: 0;
+    right: -4px;
+    width: 10px;
+    height: calc(100% - 14px);
+    cursor: ew-resize;
+}
+
+.link-yt-resize-handle-corner {
+    right: -2px;
+    bottom: -2px;
+    width: 18px;
+    height: 18px;
+    cursor: nwse-resize;
+}
+
+.link-yt-resize-handle-corner::before {
+    content: '';
+    position: absolute;
+    right: 3px;
+    bottom: 3px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid var(--border-color);
+    border-bottom: 2px solid var(--border-color);
+    opacity: 0.9;
+}
+
+.link-yt-player:hover .link-yt-resize-handle-corner::before,
+.link-yt-player.is-resizing .link-yt-resize-handle-corner::before {
+    border-color: var(--accent-color);
 }
 
 .link-yt-player-close {

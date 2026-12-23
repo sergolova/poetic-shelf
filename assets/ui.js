@@ -628,9 +628,10 @@ class PoemUI {
         const tagControls = this.renderPostTagControls(post);
 
         const linksHtml = (post.links?.length > 0)
-            ? `<div class="poem-links d-flex align-items-center gap-2 flex-wrap pt-2 border-top mt-3">
-         <small class="text-muted fw-bold"></small>
-         ${post.links.map(l => {
+            ? `<div class="poem-links pt-2 border-top mt-3">
+         <div class="poem-links-row d-flex align-items-center gap-2 flex-wrap">
+           <small class="text-muted fw-bold"></small>
+           ${post.links.map(l => {
                 const ytId = this.getYouTubeId(l.url);
                 const icon = ytId ? '▶️' : '🔗';
                 let displayUrl = l.url;
@@ -652,6 +653,7 @@ class PoemUI {
                  ${thumb}
                </div>`;
             }).join('')}
+         </div>
        </div>` : '';
 
         return `
@@ -1206,6 +1208,10 @@ class PoemUI {
         const player = document.createElement('div');
         player.className = 'link-yt-player';
         player.dataset.videoId = videoId;
+
+        const frameWrap = document.createElement('div');
+        frameWrap.className = 'link-yt-frame-wrap';
+
         const iframe = document.createElement('iframe');
         const origin = window.location.origin;
         const originParam = (origin && origin !== 'null') ? `&origin=${encodeURIComponent(origin)}` : '';
@@ -1214,6 +1220,7 @@ class PoemUI {
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         iframe.allowFullscreen = true;
+        frameWrap.appendChild(iframe);
 
         // Запасной повтор через JS API: параметр loop у embed работает ненадёжно,
         // поэтому по окончании видео (state=0) перематываем в начало и запускаем снова.
@@ -1244,7 +1251,7 @@ class PoemUI {
             this.mediaController?.applyVolume();
         });
 
-        player.appendChild(iframe);
+        player.appendChild(frameWrap);
 
         const controls = document.createElement('div');
         controls.className = 'link-yt-controls';
@@ -1275,6 +1282,22 @@ class PoemUI {
         externalLink.textContent = 'Открыть на YouTube ↗';
         footer.appendChild(externalLink);
         player.appendChild(footer);
+
+        const rightHandle = document.createElement('div');
+        rightHandle.className = 'link-yt-resize-handle link-yt-resize-handle-right';
+        rightHandle.dataset.resizeMode = 'right';
+        rightHandle.title = 'Потяните, чтобы изменить размер';
+        player.appendChild(rightHandle);
+
+        const cornerHandle = document.createElement('div');
+        cornerHandle.className = 'link-yt-resize-handle link-yt-resize-handle-corner';
+        cornerHandle.dataset.resizeMode = 'corner';
+        cornerHandle.title = 'Потяните, чтобы изменить размер';
+        player.appendChild(cornerHandle);
+
+        this.applySavedYouTubePlayerSize(player, frameWrap);
+        this.bindYouTubePlayerResize(player, frameWrap, rightHandle, cornerHandle);
+
         linksBlock.appendChild(player);
         link.setAttribute('aria-expanded', 'true');
 
@@ -1305,6 +1328,94 @@ class PoemUI {
         }
         if (volumeInput) volumeInput.value = state.volume;
         if (volumeValue) volumeValue.textContent = `${state.muted ? 0 : state.volume}%`;
+    }
+
+    /**
+     * Применяет сохранённый размер YouTube-плеера из localStorage.
+     * @param {HTMLElement} player - Контейнер плеера.
+     * @param {HTMLElement} frameWrap - Обёртка iframe.
+     */
+    applySavedYouTubePlayerSize(player, frameWrap) {
+        const savedWidth = Number(localStorage.getItem(STORAGE_KEYS.YT_PLAYER_WIDTH));
+        const savedHeight = Number(localStorage.getItem(STORAGE_KEYS.YT_PLAYER_HEIGHT));
+        if (Number.isFinite(savedWidth) && savedWidth >= 280) {
+            player.style.width = `${Math.round(savedWidth)}px`;
+            player.style.maxWidth = '100%';
+        }
+        if (Number.isFinite(savedHeight) && savedHeight >= 158) {
+            frameWrap.style.height = `${Math.round(savedHeight)}px`;
+            player.classList.add('is-resized');
+        }
+    }
+
+    /**
+     * Вешает изменение размера плеера мышью за правую сторону или угол.
+     * Размер сохраняется в localStorage и применяется к следующим плеерам.
+     * @param {HTMLElement} player - Контейнер плеера.
+     * @param {HTMLElement} frameWrap - Обёртка iframe.
+     * @param {HTMLElement} rightHandle - Ручка справа.
+     * @param {HTMLElement} cornerHandle - Ручка в углу.
+     */
+    bindYouTubePlayerResize(player, frameWrap, rightHandle, cornerHandle) {
+        const minWidth = 280;
+        const minHeight = 158;
+        const getMaxWidth = () => {
+            const parentWidth = player.parentElement?.clientWidth || player.getBoundingClientRect().width || minWidth;
+            return Math.max(minWidth, parentWidth);
+        };
+
+        const startResize = (event, mode) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+
+            const startX = event.clientX;
+            const startY = event.clientY;
+            const startWidth = player.getBoundingClientRect().width;
+            const startHeight = frameWrap.getBoundingClientRect().height;
+            player.classList.add('is-resizing');
+
+            const onMove = (moveEvent) => {
+                const maxWidth = getMaxWidth();
+                const nextWidth = Math.min(maxWidth, Math.max(minWidth, startWidth + (moveEvent.clientX - startX)));
+                player.style.width = `${Math.round(nextWidth)}px`;
+                player.style.maxWidth = '100%';
+
+                if (mode === 'corner') {
+                    const nextHeight = Math.max(minHeight, startHeight + (moveEvent.clientY - startY));
+                    frameWrap.style.height = `${Math.round(nextHeight)}px`;
+                    player.classList.add('is-resized');
+                }
+            };
+
+            const onUp = () => {
+                player.classList.remove('is-resizing');
+                window.removeEventListener('pointermove', onMove);
+                window.removeEventListener('pointerup', onUp);
+                window.removeEventListener('pointercancel', onUp);
+
+                const width = Math.round(player.getBoundingClientRect().width);
+                localStorage.setItem(STORAGE_KEYS.YT_PLAYER_WIDTH, String(width));
+
+                if (mode === 'corner') {
+                    const height = Math.round(frameWrap.getBoundingClientRect().height);
+                    localStorage.setItem(STORAGE_KEYS.YT_PLAYER_HEIGHT, String(height));
+                } else {
+                    // При ресайзе только за правую сторону сохраняем ширину,
+                    // а высоту возвращаем к авто-пропорции 16:9.
+                    localStorage.removeItem(STORAGE_KEYS.YT_PLAYER_HEIGHT);
+                    frameWrap.style.height = '';
+                    player.classList.remove('is-resized');
+                }
+            };
+
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+        };
+
+        rightHandle.addEventListener('pointerdown', (e) => startResize(e, 'right'));
+        cornerHandle.addEventListener('pointerdown', (e) => startResize(e, 'corner'));
     }
 
     /**
