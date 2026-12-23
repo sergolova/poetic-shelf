@@ -1123,8 +1123,9 @@ a.view-all {
 }
 
 .link-yt-player {
-    flex: 1 1 100%;
-    width: min(560px, calc(100vw - 3rem));
+    flex: 0 0 100%;
+    width: min(560px, 70%);
+    max-width: 70%;
     margin-top: 0.5rem;
 }
 

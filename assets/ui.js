@@ -1154,36 +1154,58 @@ class PoemUI {
 
     /**
      * Показывает или закрывает встроенный плеер YouTube.
+     * Плеер один на блок ссылок: показывается под списком ссылок и
+     * переключается на другое видео без перестройки вёрстки ссылок.
      * @param {HTMLElement} target - Ссылка или кнопка закрытия.
      */
     toggleYouTubePlayer(target) {
-        const linkItem = target.closest('.poem-link-item');
-        if (!linkItem) return;
+        const isClose = target.classList?.contains('link-yt-player-close');
+        const existingPlayer = document.querySelector('.link-yt-player');
 
-        const existingPlayer = linkItem.querySelector('.link-yt-player');
-        if (existingPlayer) {
-            existingPlayer.remove();
-            this.mediaController?.detach();
-            const link = linkItem.querySelector('.poem-link-badge');
-            if (link) link.setAttribute('aria-expanded', 'false');
+        if (isClose) {
+            if (existingPlayer) {
+                const oldBlock = existingPlayer.closest('.poem-links');
+                existingPlayer.remove();
+                this.mediaController?.detach();
+                oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
+                    .forEach((el) => el.setAttribute('aria-expanded', 'false'));
+            }
             return;
         }
 
-        // Контроллер один на приложение, поэтому одновременно открыт только один плеер.
-        const otherPlayer = document.querySelector('.link-yt-player');
-        if (otherPlayer) {
-            otherPlayer.remove();
+        const link = target.closest('.poem-link-badge[data-yt-id]');
+        const linksBlock = link?.closest('.poem-links');
+        const linkItem = link?.closest('.poem-link-item');
+        if (!link || !linksBlock || !linkItem) return;
+
+        const videoId = link.dataset.ytId;
+        if (!videoId || !/^[\w-]{11}$/.test(videoId)) return;
+
+        // Повторный клик по активной ссылке закрывает общий плеер.
+        if (existingPlayer
+            && existingPlayer.dataset.videoId === videoId
+            && existingPlayer.closest('.poem-links') === linksBlock) {
+            existingPlayer.remove();
             this.mediaController?.detach();
-            document.querySelector('.poem-link-badge[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
+            link.setAttribute('aria-expanded', 'false');
+            return;
         }
 
-        const link = linkItem.querySelector('.poem-link-badge[data-yt-id]');
-        const videoId = link?.dataset.ytId;
-        if (!videoId || !/^[\w-]{11}$/.test(videoId)) return;
+        // Один плеер на страницу: убираем старый, чтобы не ломать вёрстку других ссылок.
+        if (existingPlayer) {
+            const oldBlock = existingPlayer.closest('.poem-links');
+            existingPlayer.remove();
+            this.mediaController?.detach();
+            oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
+                .forEach((el) => el.setAttribute('aria-expanded', 'false'));
+        }
+        document.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
+            .forEach((el) => el.setAttribute('aria-expanded', 'false'));
 
         linkItem.querySelector('.link-yt-tooltip')?.remove();
         const player = document.createElement('div');
         player.className = 'link-yt-player';
+        player.dataset.videoId = videoId;
         const iframe = document.createElement('iframe');
         const origin = window.location.origin;
         const originParam = (origin && origin !== 'null') ? `&origin=${encodeURIComponent(origin)}` : '';
@@ -1253,10 +1275,10 @@ class PoemUI {
         externalLink.textContent = 'Открыть на YouTube ↗';
         footer.appendChild(externalLink);
         player.appendChild(footer);
-        linkItem.appendChild(player);
+        linksBlock.appendChild(player);
         link.setAttribute('aria-expanded', 'true');
 
-        const card = linkItem.closest('.poem-card');
+        const card = link.closest('.poem-card');
         const title = card?.querySelector('.poem-title')?.textContent.trim() || link.textContent.trim();
         this.mediaController?.attach(iframe, { title, artist: 'Поэтическая Полка' });
     }
