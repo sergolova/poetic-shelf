@@ -98,7 +98,10 @@ const STORAGE_KEYS = {
     MEMORIZE_LEVEL: 'memorizeLevel',
 
     /** Теги для отбора в режиме «Стихи сами себя не вспомнят»: string[] | null. */
-    QUIZ_TAGS: 'oneLineQuizTags'
+    QUIZ_TAGS: 'oneLineQuizTags',
+
+    /** Громкость встроенного YouTube-плеера (0..100). */
+    YT_VOLUME: 'ytPlayerVolume'
 };
 
 /** Допустимые значения THEME. */
@@ -154,7 +157,8 @@ const STORAGE_DEFAULTS = {
     TIMELINE_VIEW: TIMELINE_VIEWS.HISTOGRAM,
     TIMELINE_START_YEAR: null,
     MEMORIZE_LEVEL: 1,
-    QUIZ_TAGS: null
+    QUIZ_TAGS: null,
+    YT_VOLUME: 100
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

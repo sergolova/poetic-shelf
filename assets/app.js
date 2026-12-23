@@ -23,7 +23,10 @@ class PoemApp {
 
     constructor() {
         this.store = new PoemStore();
-        this.ui = new PoemUI();
+        this.mediaController = new YouTubeMediaController({
+            onStateChange: (state) => this.ui?.updateYouTubeControls(state)
+        });
+        this.ui = new PoemUI(this.mediaController);
         this.titleChangeInterval = null;
         this.searchTimer = null;
         this.poemResizeObserver = null;
@@ -123,6 +126,24 @@ class PoemApp {
         $(document).on('click', '.poem-link-badge[data-yt-id], .link-yt-player-close', (e) => {
             e.preventDefault();
             this.ui.toggleYouTubePlayer(e.currentTarget);
+        });
+
+        // Медиаклавиши гарнитуры и панель управления YouTube-плеером.
+        $(document).on('keydown', (e) => {
+            if (this.mediaController.handleKeyDown(e.originalEvent || e)) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+        $(document).on('click', '.link-yt-controls [data-yt-action]', (e) => {
+            e.preventDefault();
+            const action = e.currentTarget.dataset.ytAction;
+            if (action === 'toggle') this.mediaController.toggle();
+            else if (action === 'stop') this.mediaController.stop();
+            else if (action === 'mute') this.mediaController.toggleMute();
+        });
+        $(document).on('input', '.link-yt-volume', (e) => {
+            this.mediaController.setVolume(Number(e.currentTarget.value));
         });
 
         this.bindEvents();

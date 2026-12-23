@@ -1147,6 +1147,52 @@ a.view-all {
     font-size: 0.75rem;
 }
 
+.link-yt-controls {
+    display: none;
+    /*display: flex;*/
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+}
+
+.link-yt-control-btn {
+    padding: 0.2rem 0.55rem;
+    border: 1px solid var(--border-color);
+    border-radius: 5px;
+    color: var(--text-muted);
+    background: var(--bg-main);
+    font-size: 0.85rem;
+    line-height: 1.2;
+    cursor: pointer;
+}
+
+.link-yt-control-btn:hover,
+.link-yt-control-btn:focus-visible {
+    color: var(--accent-color);
+    border-color: var(--accent-color);
+}
+
+.link-yt-volume {
+    flex: 0 1 120px;
+    min-width: 80px;
+    accent-color: var(--accent-color);
+    cursor: pointer;
+}
+
+.link-yt-volume-value {
+    min-width: 2.5rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.link-yt-player-footer {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
 .link-yt-open-external {
     margin: 0.35rem 0 0 0.5rem;
     color: var(--accent-color);

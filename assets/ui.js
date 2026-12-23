@@ -13,7 +13,11 @@ class PoemUI {
        1. Конструктор / Constructor
        ========================================================================== */
 
-    constructor() {
+    /**
+     * @param {YouTubeMediaController} [mediaController] - Контроллер медиаклавиш.
+     */
+    constructor(mediaController = null) {
+        this.mediaController = mediaController;
         this.$authorsList = $('#authorsList');
         this.$authorsCount = $('#authorsCount');
         this.$mainContent = $('#mainContent');
@@ -1159,9 +1163,18 @@ class PoemUI {
         const existingPlayer = linkItem.querySelector('.link-yt-player');
         if (existingPlayer) {
             existingPlayer.remove();
+            this.mediaController?.detach();
             const link = linkItem.querySelector('.poem-link-badge');
             if (link) link.setAttribute('aria-expanded', 'false');
             return;
+        }
+
+        // Контроллер один на приложение, поэтому одновременно открыт только один плеер.
+        const otherPlayer = document.querySelector('.link-yt-player');
+        if (otherPlayer) {
+            otherPlayer.remove();
+            this.mediaController?.detach();
+            document.querySelector('.poem-link-badge[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
         }
 
         const link = linkItem.querySelector('.poem-link-badge[data-yt-id]');
@@ -1175,7 +1188,7 @@ class PoemUI {
         const origin = window.location.origin;
         const originParam = (origin && origin !== 'null') ? `&origin=${encodeURIComponent(origin)}` : '';
         iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&loop=1&playlist=${videoId}&cc_load_policy=0&enablejsapi=1${originParam}`;
-        iframe.title = `YouTube: ${link.textContent.trim()}`;
+        // iframe.title = `YouTube: ${link.textContent.trim()}`;
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         iframe.allowFullscreen = true;
@@ -1194,6 +1207,7 @@ class PoemUI {
             }
             if (!data || typeof data !== 'object') return;
             const state = data?.info?.playerState ?? (data?.event === 'onStateChange' ? data.info : undefined);
+            if (typeof state === 'number') this.mediaController?.handleStateChange(state);
             if (state === 0) {
                 iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [0, true] }), '*');
                 iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'playVideo', args: [] }), '*');
@@ -1204,24 +1218,71 @@ class PoemUI {
             // Подписка на события плеера (протокол YouTube iframe widget).
             iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
             iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
+            // Первая команда setVolume могла уйти до готовности JS API.
+            this.mediaController?.applyVolume();
         });
 
         player.appendChild(iframe);
+
+        const controls = document.createElement('div');
+        controls.className = 'link-yt-controls';
+        controls.setAttribute('role', 'group');
+        controls.setAttribute('aria-label', 'Управление воспроизведением');
+        // Разметка статическая, пользовательские данные в неё не подставляются.
+        controls.innerHTML = `
+            <button type="button" class="link-yt-control-btn" data-yt-action="toggle" title="Старт / пауза (медиаклавиша)" aria-label="Пауза">⏸</button>
+            <button type="button" class="link-yt-control-btn" data-yt-action="stop" title="Стоп (медиаклавиша)" aria-label="Стоп">⏹</button>
+            <button type="button" class="link-yt-control-btn" data-yt-action="mute" title="Без звука" aria-label="Без звука">🔊</button>
+            <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость" title="Громкость (клавиши громкости)">
+            <span class="link-yt-volume-value" aria-live="polite"></span>`;
+        player.appendChild(controls);
+
+        const footer = document.createElement('div');
+        footer.className = 'link-yt-player-footer';
         const closeButton = document.createElement('button');
         closeButton.type = 'button';
         closeButton.className = 'link-yt-player-close';
         closeButton.setAttribute('aria-label', 'Закрыть плеер');
         closeButton.textContent = 'Свернуть';
-        player.appendChild(closeButton);
+        footer.appendChild(closeButton);
         const externalLink = document.createElement('a');
         externalLink.className = 'link-yt-open-external';
         externalLink.href = link.href;
         externalLink.target = '_blank';
         externalLink.rel = 'noopener noreferrer';
         externalLink.textContent = 'Открыть на YouTube ↗';
-        player.appendChild(externalLink);
+        footer.appendChild(externalLink);
+        player.appendChild(footer);
         linkItem.appendChild(player);
         link.setAttribute('aria-expanded', 'true');
+
+        const card = linkItem.closest('.poem-card');
+        const title = card?.querySelector('.poem-title')?.textContent.trim() || link.textContent.trim();
+        this.mediaController?.attach(iframe, { title, artist: 'Поэтическая Полка' });
+    }
+
+    /**
+     * Синхронизирует кнопки и ползунок активного YouTube-плеера.
+     * @param {Object} state - Состояние от YouTubeMediaController.
+     */
+    updateYouTubeControls(state) {
+        const player = document.querySelector('.link-yt-player');
+        if (!player) return;
+        const toggleBtn = player.querySelector('[data-yt-action="toggle"]');
+        const muteBtn = player.querySelector('[data-yt-action="mute"]');
+        const volumeInput = player.querySelector('.link-yt-volume');
+        const volumeValue = player.querySelector('.link-yt-volume-value');
+        if (toggleBtn) {
+            toggleBtn.textContent = state.playing ? '⏸' : '▶';
+            toggleBtn.setAttribute('aria-label', state.playing ? 'Пауза' : 'Старт');
+        }
+        if (muteBtn) {
+            const silent = state.muted || state.volume === 0;
+            muteBtn.textContent = silent ? '🔇' : '🔊';
+            muteBtn.setAttribute('aria-label', silent ? 'Включить звук' : 'Без звука');
+        }
+        if (volumeInput) volumeInput.value = state.volume;
+        if (volumeValue) volumeValue.textContent = `${state.muted ? 0 : state.volume}%`;
     }
 
     /**

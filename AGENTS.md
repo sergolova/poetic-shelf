@@ -16,6 +16,7 @@
 | `PoemStore` | `assets/store.js` | Модель. CRUD авторов/произведений, localStorage, импорт/экспорт, закладки и теги, поиск дубликатов |
 | `PoemUI` | `assets/ui.js` | Представление. Рендеринг списков, карточек, модальных окон, навигация |
 | `TimelineBar` | `assets/timebar.js` | Компонент временной шкалы (гистограмма по годам, выпадающие меню) |
+| `YouTubeMediaController` | `assets/media-controls.js` | Управление встроенным YouTube-плеером и медиаклавишами гарнитуры |
 | `DuplicateDetector` | `assets/DuplicateDetector.js` | Поиск дубликатов авторов и произведений |
 | Локальный сервер | `server.js` | Раздаёт SPA и API; хранит библиотеку в `poetic_shelf_data.json` рядом с проектом, использует только встроенные модули Node.js |
 
@@ -103,7 +104,7 @@
 ## Порядок подключения скриптов
 
 ```
-storage-keys.js → jquery → bootstrap → DuplicateDetector.js → timebar.js → utilities.js → store.js → ui.js → app.js → JSZip → FileSaver
+storage-keys.js → jquery → bootstrap → DuplicateDetector.js → LibraryErrorScanner.js → timebar.js → utilities.js → media-controls.js → store.js → ui.js → app.js → JSZip → FileSaver
 ```
 
 Порядок важен: каждый следующий файл зависит от предыдущих. Первые три
@@ -136,6 +137,7 @@ $(document).ready(() => {
 - **Выбор авторов для EPUB** — модальное окно `epubAuthorsModal` позволяет пользователю выбрать авторов для экспорта. Выбор сохраняется в `localStorage` под ключом `STORAGE_KEYS.EPUB_AUTHORS`
 - **Поиск дубликатов** — `DuplicateDetector` ищет дубликаты по ФИО авторов и названиям произведений. Результаты отображаются в модальном окне `duplicatesModal` с вкладками
 - **Временная шкала** — `TimelineBar` умеет два вида: гистограмму (по умолчанию) и прежние кружки с количеством. В гистограмме высота столбика года растёт как `sqrt` от количества произведений, верхний зазор — 3 px, а зона наведения тянется от середины до середины соседних лет. Диапазон начинается от реального минимального года (в библиотеке есть произведения 1599 года). Справа — кнопка настроек с переключателем «Новый/Старый» и ползунком начального года; выбор хранится в `STORAGE_KEYS.TIMELINE_VIEW` и `STORAGE_KEYS.TIMELINE_START_YEAR`
+- **Медиаклавиши гарнитуры** — `YouTubeMediaController` в `assets/media-controls.js` управляет только открытым встроенным YouTube-плеером: `play`/`pause`/`stop` через `Media Session API` и `keydown`, громкость 0..100 через `setVolume` YouTube JS API (шаг 10, сохраняется в `STORAGE_KEYS.YT_VOLUME`). Для активации Media Session в родительском документе (кросс-ориджин iframe сам её не активирует) плеер держит скрытый тихий `<audio>`-якорь; при закрытии плеера обработчики и якорь снимаются. Системную громкость ОС браузер менять не может — в Linux клавиши громкости обычно перехватываются оболочкой до страницы; панель управления под iframe дублирует кнопки и ползунок громкости
 
 ## MCP Server и интеграция с AI
 
