@@ -2099,12 +2099,14 @@ a.view-all {
     font-family: var(--font-display, Georgia, serif), serif;
     font-size: 1.15rem;
     font-weight: 600;
+    cursor: pointer;
 }
 
 .one-line-quiz-title {
     font-family: var(--font-display), sans-serif;
     font-weight: 700;
     font-size: 1.25rem;
+    cursor: pointer;
 }
 
 .one-line-quiz-drag-handle {
@@ -2127,10 +2129,14 @@ a.view-all {
 
 .one-line-quiz-tag-filter {
     position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 
 .one-line-quiz-tag-toggle {
-    width: 100%;
+    flex: 1 1 auto;
+    min-width: 0;
     text-align: left;
     padding: 0.35rem 0.65rem;
     border: 1px solid var(--border-color);
@@ -2138,6 +2144,14 @@ a.view-all {
     color: var(--text-main);
     font-size: 0.9rem;
     line-height: 1.4;
+}
+
+.one-line-quiz-level-controls {
+    flex: 0 0 auto;
+}
+
+.one-line-quiz-level-controls .btn {
+    font-size: 0.8rem;
 }
 
 .one-line-quiz-tag-toggle:hover {
@@ -2190,10 +2204,14 @@ a.view-all {
 .one-line-quiz-line {
     min-height: 1.5em;
     user-select: text;
+    cursor: pointer;
+    border-radius: 0.2rem;
+    outline-offset: 2px;
 }
 
 .one-line-quiz-gap {
     min-height: 0.75em;
+    cursor: default;
 }
 
 .one-line-quiz-secret {
@@ -2210,6 +2228,11 @@ a.view-all {
     background-color: var(--accent-color);
 }
 
+/* Клик по строке (как в режиме заучивания) или кнопка «Показать» открывают
+   все скрытые плашки внутри строки, автора и названия. */
+.one-line-quiz-line.is-revealed .one-line-quiz-secret,
+.one-line-quiz-author.is-revealed .one-line-quiz-secret,
+.one-line-quiz-title.is-revealed .one-line-quiz-secret,
 .one-line-quiz-secret.is-revealed {
     color: var(--text-main);
     background-color: var(--highlight-bg);
@@ -2229,6 +2252,9 @@ a.view-all {
     background: transparent;
 }
 
+.one-line-quiz-line.is-revealed .one-line-quiz-secret .memorize-char,
+.one-line-quiz-author.is-revealed .one-line-quiz-secret .memorize-char,
+.one-line-quiz-title.is-revealed .one-line-quiz-secret .memorize-char,
 .one-line-quiz-secret.is-revealed .memorize-char {
     color: var(--text-main);
     background: transparent;

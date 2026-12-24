@@ -82,6 +82,7 @@ class PoemApp {
         this.updateTheme();
         this.initTooltips();
         this.applyFontSize();
+        this.renderQuizLevelControl();
         this.applyColumns();
         this.applyAuthorsSort();
         this.applySidebarWidth();
@@ -934,17 +935,109 @@ class PoemApp {
         this.renderQuizTagFilter();
     }
 
-    /** Оборачивает текст в скрытую плашку с посимвольным показом по наведению. */
-    renderQuizSecretText(text) {
-        const chars = Array.from(String(text || '')).map(character =>
+    /** Оборачивает текст в скрытые плашки викторины по уровню заучивания (1..6). */
+    renderQuizSecretText(text, level = this.getSavedMemorizeLevel()) {
+        const value = String(text || '');
+        const wrap = content => `<span class="one-line-quiz-secret">${content}</span>`;
+        const chars = content => Array.from(content).map(character =>
             `<span class="memorize-char">${escapeHtml(character)}</span>`
         ).join('');
-        return `<span class="one-line-quiz-secret">${chars}</span>`;
+        if (level <= 1) return wrap(chars(value));
+
+        // Уровни 2..6 совпадают с режимами заучивания: слова, пунктуация,
+        // первая буква строки, первые буквы слов, первая и последняя буквы.
+        const tokens = value.match(/\s+|[\p{L}\p{M}\p{N}]+(?:['’][\p{L}\p{M}\p{N}]+)*|[^\s]/gu) || [];
+        let hasLineInitial = false;
+        return tokens.map(token => {
+            if (/^\s+$/u.test(token)) return escapeHtml(token);
+            const isWord = /^[\p{L}\p{M}\p{N}]/u.test(token);
+            if (level >= 3 && !isWord) return escapeHtml(token);
+            const characters = Array.from(token);
+            if (!isWord) return wrap(chars(token));
+            const showInitial = level >= 5 || (level === 4 && !hasLineInitial);
+            const showLast = level >= 6 && characters.length > 1;
+            if (level === 4 && showInitial) hasLineInitial = true;
+            const content = characters.map((character, index) => {
+                const visible = (showInitial && index === 0) || (showLast && index === characters.length - 1);
+                return `<span class="memorize-char${visible ? ' is-visible' : ''}">${escapeHtml(character)}</span>`;
+            }).join('');
+            return wrap(content);
+        }).join('');
+    }
+
+    /** Синхронизирует радиокнопки уровня заучивания в викторине с сохранённым значением. */
+    renderQuizLevelControl() {
+        const level = this.getSavedMemorizeLevel();
+        $('.one-line-quiz-level-input').prop('checked', false).filter(`[value="${level}"]`).prop('checked', true);
+    }
+
+    /** Сохраняет выбранный уровень заучивания и перерисовывает текущий фрагмент викторины. */
+    setQuizLevel(level) {
+        if (!Number.isInteger(level) || level < 1 || level > 6) return;
+        localStorage.setItem(STORAGE_KEYS.MEMORIZE_LEVEL, String(level));
+        this.renderQuizLevelControl();
+        $('.memorize-level-input').prop('checked', false).filter(`[value="${level}"]`).prop('checked', true);
+        $('.poem-card').each((_, card) => {
+            if ($(card).data('memorize-originals')) this.setMemorizeLevel($(card), level);
+        });
+        this.renderOneLineQuizContent();
+    }
+
+    /** Отрисовывает текущий фрагмент викторины на сохранённом уровне, сохраняя раскрытые строки. */
+    renderOneLineQuizContent() {
+        const state = this._oneLineQuizState;
+        if (!state) return;
+        const {author, post, excerpt, visibleLineIndex, revealed} = state;
+        const level = this.getSavedMemorizeLevel();
+        $('#oneLineQuizAuthor')
+            .html(this.renderQuizSecretText((author.firstName + ' ' + author.lastName).trim(), level))
+            .toggleClass('is-revealed', revealed.has('author'));
+        $('#oneLineQuizTitle')
+            .html(this.renderQuizSecretText(post.title || 'Без названия', level))
+            .toggleClass('is-revealed', revealed.has('title'));
+        $('#oneLineQuizExcerpt').html(excerpt.map((line, index) => {
+            if (!line) return '<div class="one-line-quiz-line one-line-quiz-gap" aria-hidden="true"></div>';
+            const revealedClass = revealed.has(`line:${index}`) ? ' is-revealed' : '';
+            return `<div class="one-line-quiz-line${revealedClass}" role="button" tabindex="0" aria-label="Строка ${index + 1}: нажмите, чтобы показать или скрыть">${index === visibleLineIndex
+                ? escapeHtml(line)
+                : this.renderQuizSecretText(line, level)}</div>`;
+        }).join(''));
+        $('#oneLineQuizOpenPost')
+            .text('Перейти')
+            .attr('data-author-id', author.id)
+            .attr('data-post-id', post.id);
+    }
+
+    /** Переносит текущие раскрытые строки викторины в состояние для перерисовки. */
+    syncOneLineQuizRevealState() {
+        const state = this._oneLineQuizState;
+        if (!state) return;
+        state.revealed.clear();
+        if ($('#oneLineQuizAuthor').hasClass('is-revealed')) state.revealed.add('author');
+        if ($('#oneLineQuizTitle').hasClass('is-revealed')) state.revealed.add('title');
+        $('#oneLineQuizExcerpt .one-line-quiz-line.is-revealed').each((_, element) => {
+            state.revealed.add(`line:${$(element).index()}`);
+        });
+    }
+
+    /** Показывает автора, название и все строки текущего фрагмента викторины. */
+    revealOneLineQuiz() {
+        const state = this._oneLineQuizState;
+        if (state) {
+            state.revealed.add('author');
+            state.revealed.add('title');
+            state.excerpt.forEach((line, index) => {
+                if (line) state.revealed.add(`line:${index}`);
+            });
+        }
+        $('#oneLineQuizModal .one-line-quiz-line, #oneLineQuizModal .one-line-quiz-author, #oneLineQuizModal .one-line-quiz-title')
+            .addClass('is-revealed');
     }
 
     /** Открывает случайный фрагмент для проверки знания произведений. */
     showOneLineQuiz() {
         this.renderQuizTagFilter();
+        this.renderQuizLevelControl();
         const activeTags = new Set(this.getActiveQuizTags().map(tag => tag.toLocaleLowerCase()));
         const hasTagFilter = activeTags.size > 0;
 
@@ -977,19 +1070,14 @@ class PoemApp {
 
         this._oneLineQuizLastKey = `${author.id}:${post.id}`;
         const contentIndexes = excerpt.map((line, index) => (line ? index : -1)).filter(index => index >= 0);
-        const visibleLineIndex = contentIndexes[Math.floor(Math.random() * contentIndexes.length)];
-        $('#oneLineQuizAuthor').html(this.renderQuizSecretText((author.firstName + ' ' + author.lastName).trim()));
-        $('#oneLineQuizTitle').html(this.renderQuizSecretText(post.title || 'Без названия'));
-        $('#oneLineQuizExcerpt').html(excerpt.map((line, index) => {
-            if (!line) return '<div class="one-line-quiz-line one-line-quiz-gap" aria-hidden="true"></div>';
-            return `<div class="one-line-quiz-line">${index === visibleLineIndex
-                ? escapeHtml(line)
-                : this.renderQuizSecretText(line)}</div>`;
-        }).join(''));
-        $('#oneLineQuizOpenPost')
-            .text('Перейти')
-            .attr('data-author-id', author.id)
-            .attr('data-post-id', post.id);
+        this._oneLineQuizState = {
+            author,
+            post,
+            excerpt,
+            visibleLineIndex: contentIndexes[Math.floor(Math.random() * contentIndexes.length)],
+            revealed: new Set()
+        };
+        this.renderOneLineQuizContent();
 
         bootstrap.Modal.getOrCreateInstance(document.getElementById('oneLineQuizModal')).show();
     }
@@ -2397,8 +2485,21 @@ class PoemApp {
 
         $('#oneLineQuizBtn').on('click', () => this.showOneLineQuiz());
         $('#oneLineQuizNextBtn').on('click', () => this.showOneLineQuiz());
-        $('#oneLineQuizRevealBtn').on('click', () => {
-            $('#oneLineQuizModal .one-line-quiz-secret').addClass('is-revealed');
+        $('#oneLineQuizRevealBtn').on('click', () => this.revealOneLineQuiz());
+        const toggleOneLineQuizTarget = (target) => {
+            $(target).toggleClass('is-revealed');
+            this.syncOneLineQuizRevealState();
+        };
+        $('#oneLineQuizModal').on('click', '.one-line-quiz-line, .one-line-quiz-author, .one-line-quiz-title', (e) => {
+            toggleOneLineQuizTarget(e.currentTarget);
+        });
+        $('#oneLineQuizModal').on('keydown', '.one-line-quiz-line, .one-line-quiz-author, .one-line-quiz-title', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            toggleOneLineQuizTarget(e.currentTarget);
+        });
+        $(document).on('change', '.one-line-quiz-level-input', (e) => {
+            this.setQuizLevel(Number(e.currentTarget.value));
         });
 
         $('#oneLineQuizTagToggle').on('click', () => {

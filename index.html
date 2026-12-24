@@ -279,10 +279,24 @@
                     <button type="button" class="one-line-quiz-tag-toggle" id="oneLineQuizTagToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="oneLineQuizTagMenu">
                         <span class="one-line-quiz-tag-toggle-label" id="oneLineQuizTagToggleLabel">Все теги</span>
                     </button>
+                    <div class="btn-group btn-group-sm one-line-quiz-level-controls" role="group" aria-label="Уровень заучивания">
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-1" value="1" checked>
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-1" title="Уровень 1">1</label>
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-2" value="2">
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-2" title="Уровень 2">2</label>
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-3" value="3">
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-3" title="Уровень 3">3</label>
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-4" value="4">
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-4" title="Уровень 4">4</label>
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-5" value="5">
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-5" title="Уровень 5">5</label>
+                        <input type="radio" class="btn-check one-line-quiz-level-input" name="oneLineQuizLevel" id="oneLineQuizLevel-6" value="6">
+                        <label class="btn btn-vintage-outline py-0 px-2" for="oneLineQuizLevel-6" title="Уровень 6">6</label>
+                    </div>
                     <div class="one-line-quiz-tag-menu d-none" id="oneLineQuizTagMenu" role="group" aria-labelledby="oneLineQuizTagLabel"></div>
                 </div>
-                <div class="poem-title one-line-quiz-author mb-2" id="oneLineQuizAuthor"></div>
-                <div class="one-line-quiz-title mb-1" id="oneLineQuizTitle"></div>
+                <div class="poem-title one-line-quiz-author mb-2" id="oneLineQuizAuthor" role="button" tabindex="0" aria-label="Автор: нажмите, чтобы показать или скрыть"></div>
+                <div class="one-line-quiz-title mb-1" id="oneLineQuizTitle" role="button" tabindex="0" aria-label="Название: нажмите, чтобы показать или скрыть"></div>
                 <div class="one-line-quiz-excerpt" id="oneLineQuizExcerpt" aria-label="Фрагмент произведения"></div>
             </div>
             <div class="modal-footer justify-content-start gap-3">
