@@ -241,6 +241,25 @@ test('handleStateChange синхронизирует состояние и UI', 
     assert.strictEqual(updates.at(-1).playing, true);
 });
 
+test('disableCaptions выгружает модули captions и cc и повторяется при смене состояния', () => {
+    const { controller, iframe, sent, commands } = makeController();
+    assert.strictEqual(controller.disableCaptions(), false);
+
+    controller.attach(iframe);
+    sent.length = 0;
+    assert.strictEqual(controller.disableCaptions(), true);
+    assert.deepStrictEqual(commands().map(c => [c.func, ...c.args]), [
+        ['unloadModule', 'captions'],
+        ['setOption', 'captions', 'track', {}],
+        ['unloadModule', 'cc'],
+        ['setOption', 'cc', 'track', {}]
+    ]);
+
+    sent.length = 0;
+    controller.handleStateChange(1);
+    assert.strictEqual(commands().filter(c => c.func === 'unloadModule').length, 2);
+});
+
 test('createSilentAudioUri возвращает валидный тихий WAV data URI', () => {
     const { api } = loadController();
     const uri = api.createSilentAudioUri(1);

@@ -181,6 +181,22 @@ class YouTubeMediaController {
         else this.send('unMute');
     }
 
+    /**
+     * Принудительно выгружает модуль субтитров YouTube.
+     * Параметр cc_load_policy=0 только возвращает решение пользователю,
+     * поэтому при включённых субтитрах в аккаунте они всё равно появляются.
+     * Модуль captions загружается асинхронно, поэтому команду нужно повторять
+     * при смене состояния и по onApiChange.
+     */
+    disableCaptions() {
+        if (!this.iframe) return false;
+        for (const moduleName of ['captions', 'cc']) {
+            this.send('unloadModule', [moduleName]);
+            this.send('setOption', [moduleName, 'track', {}]);
+        }
+        return true;
+    }
+
     /** Запуск воспроизведения. */
     play() {
         if (!this.iframe) return;
@@ -251,6 +267,8 @@ class YouTubeMediaController {
         const code = Number(state);
         if (!Number.isFinite(code)) return;
         this.state = code;
+        // Субтитры могут вернуться при каждом новом видео/состоянии плеера.
+        this.disableCaptions();
         if (this.mediaSession) {
             this.mediaSession.playbackState = code === 1 ? 'playing' : 'paused';
         }

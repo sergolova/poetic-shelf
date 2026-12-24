@@ -1235,6 +1235,9 @@ class PoemUI {
                 try { data = JSON.parse(data); } catch { return; }
             }
             if (!data || typeof data !== 'object') return;
+            if (data.event === 'onApiChange' || data.event === 'onReady') {
+                this.mediaController?.disableCaptions();
+            }
             const state = data?.info?.playerState ?? (data?.event === 'onStateChange' ? data.info : undefined);
             if (typeof state === 'number') this.mediaController?.handleStateChange(state);
             if (state === 0) {
@@ -1246,9 +1249,18 @@ class PoemUI {
         iframe.addEventListener('load', () => {
             // Подписка на события плеера (протокол YouTube iframe widget).
             iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
-            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'] }), '*');
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange', 'onApiChange', 'onReady'] }), '*');
             // Первая команда setVolume могла уйти до готовности JS API.
             this.mediaController?.applyVolume();
+            this.mediaController?.disableCaptions();
+            // Модуль субтитров подгружается асинхронно — повторяем несколько раз.
+            for (const delay of [300, 1000, 2500]) {
+                setTimeout(() => {
+                    if (player.isConnected && this.mediaController?.iframe === iframe) {
+                        this.mediaController.disableCaptions();
+                    }
+                }, delay);
+            }
         });
 
         player.appendChild(frameWrap);
