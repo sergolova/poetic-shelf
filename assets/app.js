@@ -1969,7 +1969,9 @@ class PoemApp {
             this.updateUrlState();
         });
         $('#videoPlaylistMode').on('change', (e) => this.ui.setVideoPlaylistMode(e.currentTarget.value));
-        $('#videoPlaylistModal').on('hidden.bs.modal', () => this.updateUrlState());
+        // Нативный hidden приходит после обработчика PoemUI, который снимает
+        // флаг открытого плейлиста; иначе URL сохранял старые playlist/video.
+        document.getElementById('videoPlaylistModal').addEventListener('hidden.bs.modal', () => this.updateUrlState());
         $(document).on('change', '.video-playlist-selection-input', (e) => {
             this.ui.setVideoPlaylistSelection(e.currentTarget.dataset.playlistKey, e.currentTarget.checked);
         });
