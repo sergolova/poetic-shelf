@@ -1154,6 +1154,17 @@ class PoemUI {
         }
     }
 
+    /** Закрывает активный встроенный плеер YouTube и отвязывает медиаконтроллер. */
+    closeYouTubePlayer() {
+        const existingPlayer = document.querySelector('.link-yt-player');
+        if (!existingPlayer) return;
+        const oldBlock = existingPlayer.closest('.poem-links');
+        existingPlayer.remove();
+        this.mediaController?.detach();
+        oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
+            .forEach((el) => el.setAttribute('aria-expanded', 'false'));
+    }
+
     /**
      * Показывает или закрывает встроенный плеер YouTube.
      * Плеер один на блок ссылок: показывается под списком ссылок и
@@ -1165,13 +1176,7 @@ class PoemUI {
         const existingPlayer = document.querySelector('.link-yt-player');
 
         if (isClose) {
-            if (existingPlayer) {
-                const oldBlock = existingPlayer.closest('.poem-links');
-                existingPlayer.remove();
-                this.mediaController?.detach();
-                oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
-                    .forEach((el) => el.setAttribute('aria-expanded', 'false'));
-            }
+            this.closeYouTubePlayer();
             return;
         }
 
@@ -1187,20 +1192,12 @@ class PoemUI {
         if (existingPlayer
             && existingPlayer.dataset.videoId === videoId
             && existingPlayer.closest('.poem-links') === linksBlock) {
-            existingPlayer.remove();
-            this.mediaController?.detach();
-            link.setAttribute('aria-expanded', 'false');
+            this.closeYouTubePlayer();
             return;
         }
 
         // Один плеер на страницу: убираем старый, чтобы не ломать вёрстку других ссылок.
-        if (existingPlayer) {
-            const oldBlock = existingPlayer.closest('.poem-links');
-            existingPlayer.remove();
-            this.mediaController?.detach();
-            oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
-                .forEach((el) => el.setAttribute('aria-expanded', 'false'));
-        }
+        if (existingPlayer) this.closeYouTubePlayer();
         document.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
             .forEach((el) => el.setAttribute('aria-expanded', 'false'));
 
@@ -1265,21 +1262,9 @@ class PoemUI {
 
         player.appendChild(frameWrap);
 
-        const controls = document.createElement('div');
-        controls.className = 'link-yt-controls';
-        controls.setAttribute('role', 'group');
-        controls.setAttribute('aria-label', 'Управление воспроизведением');
-        // Разметка статическая, пользовательские данные в неё не подставляются.
-        controls.innerHTML = `
-            <button type="button" class="link-yt-control-btn" data-yt-action="toggle" title="Старт / пауза (медиаклавиша)" aria-label="Пауза">⏸</button>
-            <button type="button" class="link-yt-control-btn" data-yt-action="stop" title="Стоп (медиаклавиша)" aria-label="Стоп">⏹</button>
-            <button type="button" class="link-yt-control-btn" data-yt-action="mute" title="Без звука" aria-label="Без звука">🔊</button>
-            <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость" title="Громкость (клавиши громкости)">
-            <span class="link-yt-volume-value" aria-live="polite"></span>`;
-        player.appendChild(controls);
-
         const footer = document.createElement('div');
         footer.className = 'link-yt-player-footer';
+
         const closeButton = document.createElement('button');
         closeButton.type = 'button';
         closeButton.className = 'link-yt-player-close';
@@ -1293,6 +1278,19 @@ class PoemUI {
         externalLink.rel = 'noopener noreferrer';
         externalLink.textContent = 'Открыть на YouTube ↗';
         footer.appendChild(externalLink);
+
+        // Громкость справа от кнопок; самодельные кнопки воспроизведения
+        // не нужны — их заменяют медиаклавиши.
+        const volumeControl = document.createElement('div');
+        volumeControl.className = 'link-yt-volume-control';
+        volumeControl.setAttribute('role', 'group');
+        volumeControl.setAttribute('aria-label', 'Громкость плеера');
+        // Разметка статическая, пользовательские данные в неё не подставляются.
+        volumeControl.innerHTML = `
+            <button type="button" class="link-yt-volume-icon" data-yt-mute aria-label="Без звука">🔊</button>
+            <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость">
+            <span class="link-yt-volume-value" aria-live="polite"></span>`;
+        footer.appendChild(volumeControl);
         player.appendChild(footer);
 
         const rightHandle = document.createElement('div');
@@ -1319,27 +1317,22 @@ class PoemUI {
     }
 
     /**
-     * Синхронизирует кнопки и ползунок активного YouTube-плеера.
+     * Синхронизирует ползунок и индикатор громкости активного YouTube-плеера.
      * @param {Object} state - Состояние от YouTubeMediaController.
      */
     updateYouTubeControls(state) {
         const player = document.querySelector('.link-yt-player');
         if (!player) return;
-        const toggleBtn = player.querySelector('[data-yt-action="toggle"]');
-        const muteBtn = player.querySelector('[data-yt-action="mute"]');
+        const volumeIcon = player.querySelector('.link-yt-volume-icon');
         const volumeInput = player.querySelector('.link-yt-volume');
         const volumeValue = player.querySelector('.link-yt-volume-value');
-        if (toggleBtn) {
-            toggleBtn.textContent = state.playing ? '⏸' : '▶';
-            toggleBtn.setAttribute('aria-label', state.playing ? 'Пауза' : 'Старт');
-        }
-        if (muteBtn) {
-            const silent = state.muted || state.volume === 0;
-            muteBtn.textContent = silent ? '🔇' : '🔊';
-            muteBtn.setAttribute('aria-label', silent ? 'Включить звук' : 'Без звука');
+        const silent = state.muted || state.volume === 0;
+        if (volumeIcon) {
+            volumeIcon.textContent = silent ? '🔇' : '🔊';
+            volumeIcon.setAttribute('aria-label', silent ? 'Включить звук' : 'Без звука');
         }
         if (volumeInput) volumeInput.value = state.volume;
-        if (volumeValue) volumeValue.textContent = `${state.muted ? 0 : state.volume}%`;
+        if (volumeValue) volumeValue.textContent = `${silent ? 0 : state.volume}%`;
     }
 
     /**

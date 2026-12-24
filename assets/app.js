@@ -15,6 +15,76 @@
 // Внутренний переключатель нумерации строф: true — показывать, false — скрыть.
 const SHOW_STANZA_NUMBERS = true;
 
+/** GET-параметры, в которых хранится состояние интерфейса. */
+const URL_STATE_KEYS = ['q', 'tag', 'author', 'post', 'yt'];
+
+/** Шаблон 11-символьного ID видео YouTube. */
+const YT_VIDEO_ID_PATTERN = /^[\w-]{11}$/;
+
+/**
+ * Разбирает состояние интерфейса из GET-параметров и старого хеша.
+ * GET-параметры приоритетнее хеша (#author=...&post=... из старых ссылок).
+ * @param {string} href - Текущий адрес страницы.
+ * @returns {{ q: string|null, tag: string|null, author: string|null,
+ *   post: string|null, yt: string|null, hasState: boolean }}
+ */
+function parseUrlState(href) {
+    const url = new URL(href, 'http://localhost/');
+    const merged = new URLSearchParams();
+
+    for (const [key, value] of new URLSearchParams(url.hash.replace(/^#/, ''))) {
+        if (URL_STATE_KEYS.includes(key)) merged.set(key, value);
+    }
+    for (const key of URL_STATE_KEYS) {
+        const value = url.searchParams.get(key);
+        if (value !== null) merged.set(key, value);
+    }
+
+    return {
+        q: merged.get('q'),
+        tag: merged.get('tag'),
+        author: merged.get('author'),
+        post: merged.get('post'),
+        yt: merged.get('yt'),
+        hasState: URL_STATE_KEYS.some(key => merged.has(key))
+    };
+}
+
+/**
+ * Собирает адрес страницы с актуальным состоянием в GET-параметрах.
+ * Неизвестные GET-параметры и прочий хеш сохраняются, а state-ключи
+ * из старого хеша удаляются (их значения переезжают в query).
+ * @param {string} href - Текущий адрес страницы.
+ * @param {Object} state - Поля q, tag, author, post, yt; пустые значения удаляются.
+ * @returns {string} Относительный адрес (pathname + search + hash).
+ */
+function buildUrlState(href, state = {}) {
+    const url = new URL(href, 'http://localhost/');
+
+    for (const key of URL_STATE_KEYS) {
+        const value = state[key];
+        if (value) url.searchParams.set(key, String(value));
+        else url.searchParams.delete(key);
+    }
+
+    if (url.hash) {
+        const hashParams = new URLSearchParams(url.hash.replace(/^#/, ''));
+        let changed = false;
+        for (const key of URL_STATE_KEYS) {
+            if (hashParams.has(key)) {
+                hashParams.delete(key);
+                changed = true;
+            }
+        }
+        if (changed) {
+            const rest = hashParams.toString();
+            url.hash = rest ? `#${rest}` : '';
+        }
+    }
+
+    return url.pathname + url.search + url.hash;
+}
+
 class PoemApp {
 
     /* ==========================================================================
@@ -32,6 +102,9 @@ class PoemApp {
         this.poemResizeObserver = null;
         this.tooltipTitleObserver = null;
         this._prevSearchQuery = '';
+        this._lastWheelVolumeAt = 0;
+        this._volumeControlTimer = null;
+        this.pendingYouTubeId = null;
         this.pendingLibraryImport = null;
         this.libraryTransferMode = null;
         this.libraryTransferModal = null;
@@ -75,8 +148,10 @@ class PoemApp {
         this.store.selectedPostId = localStorage.getItem(STORAGE_KEYS.SELECTED_POST) ?? null;
         this.store.selectedAuthorId = localStorage.getItem(STORAGE_KEYS.SELECTED_AUTHOR) ?? null;
 
-        // Ссылка вида #author=...&post=... приоритетнее сохранённого состояния:
-        // так можно отправить другому человеку адрес конкретного стихотворения.
+        // Состояние из GET-параметров (?q=&tag=&author=&post=&yt=) приоритетнее
+        // сохранённого в localStorage: так можно отправить другому человеку
+        // адрес поиска, фильтра, стихотворения или открытого видео.
+        // Старый хеш #author=...&post=... тоже поддерживается.
         this.applyUrlState();
 
         this.updateTheme();
@@ -92,11 +167,11 @@ class PoemApp {
         this.store.updateExportWarningStatus();
         this.initFullscreen();
 
-        // Кнопки «назад»/«вперёд» браузера должны листать историю просмотра
-        $(window).on('hashchange', () => {
-            if (this._hashSyncGuard) return;
+        // Кнопки «назад»/«вперёд» браузера и ручное изменение адреса
+        $(window).on('popstate hashchange', () => {
             this.applyUrlState();
             this.refresh();
+            this.restoreYouTubePlayer();
         });
 
         this.timeline = new TimelineBar('timeline-bar', this.store, {
@@ -127,33 +202,56 @@ class PoemApp {
         $(document).on('click', '.poem-link-badge[data-yt-id], .link-yt-player-close', (e) => {
             e.preventDefault();
             this.ui.toggleYouTubePlayer(e.currentTarget);
+            this.updateUrlState();
         });
 
-        // Медиаклавиши гарнитуры и панель управления YouTube-плеером.
+        // Медиаклавиши гарнитуры для открытого YouTube-плеера.
         $(document).on('keydown', (e) => {
             if (this.mediaController.handleKeyDown(e.originalEvent || e)) {
                 e.preventDefault();
                 e.stopPropagation();
+                this.flashVolumeControl();
             }
         });
-        $(document).on('click', '.link-yt-controls [data-yt-action]', (e) => {
-            e.preventDefault();
-            const action = e.currentTarget.dataset.ytAction;
-            if (action === 'toggle') this.mediaController.toggle();
-            else if (action === 'stop') this.mediaController.stop();
-            else if (action === 'mute') this.mediaController.toggleMute();
-        });
+        // Медиаклавиши (play/pause/stop/громкость) обрабатывает mediaController,
+        // а ползунок и значок в строке плеера дублируют только громкость.
         $(document).on('input', '.link-yt-volume', (e) => {
             this.mediaController.setVolume(Number(e.currentTarget.value));
         });
+        $(document).on('click', '.link-yt-volume-icon', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            this.mediaController.toggleMute();
+        });
+        // Колесо мыши над плеером меняет громкость шагом 10 вместо прокрутки страницы.
+        // Небольшой троттлинг защищает от тачпада, который шлёт события подряд.
+        document.addEventListener('wheel', (e) => {
+            if (!e.target?.closest?.('.link-yt-player') || !e.deltaY) return;
+            e.preventDefault();
+            const now = Date.now();
+            if (now - (this._lastWheelVolumeAt || 0) < 60) return;
+            this._lastWheelVolumeAt = now;
+            this.mediaController.adjustVolume(e.deltaY < 0 ? YT_VOLUME_STEP : -YT_VOLUME_STEP);
+            this.flashVolumeControl();
+        }, { passive: false });
 
         this.bindEvents();
         this.refresh(true);
+        this.restoreYouTubePlayer();
 
         // Прокрутка восстанавливается после отрисовки, иначе высота документа
         // ещё нулевая и браузер игнорирует scrollTo.
         this.restoreScrollPosition();
         this.initScrollPositionTracking();
+    }
+
+    /** Временно проявляет приглушённый регулятор громкости после wheel/медиаклавиш. */
+    flashVolumeControl() {
+        const control = document.querySelector('.link-yt-player .link-yt-volume-control');
+        if (!control) return;
+        control.classList.add('is-active');
+        clearTimeout(this._volumeControlTimer);
+        this._volumeControlTimer = setTimeout(() => control.classList.remove('is-active'), 1200);
     }
 
     /** Включает стилизованные подсказки для всех элементов с title. */
@@ -412,36 +510,98 @@ class PoemApp {
     }
 
     /**
-     * Обновляет URL хеш в соответствии с текущим выбранным автором и произведением.
+     * Обновляет GET-параметры адреса в соответствии с текущим состоянием:
+     * поиск, фильтр по тегам, автор, произведение и открытый YouTube-плеер.
      */
     updateUrlState() {
-        const authorId = this.store.selectedAuthorId;
-        const postId = this.store.selectedPostId;
+        const searchQuery = String($('#searchInput').val() || '');
+        const tag = this.store.selectedPostTag;
+        const yt = document.querySelector('.link-yt-player')?.dataset.videoId
+            || this.pendingYouTubeId
+            || '';
 
-        const hash = [];
-        if (authorId) hash.push(`author=${authorId}`);
-        if (postId) hash.push(`post=${postId}`);
+        const nextUrl = buildUrlState(window.location.href, {
+            q: searchQuery.trim() ? searchQuery : '',
+            tag,
+            author: this.store.selectedAuthorId || '',
+            post: this.store.selectedPostId || '',
+            yt: YT_VIDEO_ID_PATTERN.test(yt) ? yt : ''
+        });
+        const currentUrl = window.location.pathname + window.location.search + window.location.hash;
+        if (nextUrl === currentUrl) return;
 
-        const newHash = hash.length > 0 ? `#${hash.join('&')}` : '';
-        if (newHash === window.location.hash) return;
-
-        // replaceState, а не присваивание location.hash: иначе каждое
+        // replaceState, а не присваивание location.search/hash: иначе каждое
         // открытие стихотворения создавало бы запись в истории браузера.
-        window.history.replaceState(null, '', newHash || window.location.pathname + window.location.search);
+        try {
+            window.history.replaceState(null, '', nextUrl);
+        } catch (error) {
+            // file:// в некоторых браузерах запрещает replaceState —
+            // состояние всё равно сохраняется в localStorage.
+        }
     }
 
     /**
-     * Читает состояние из хеша (#author=...&post=...) в модель.
-     * Пустой хеш означает «ничего не выбрано» — сбрасываем и автора, и пост.
+     * Читает состояние из GET-параметров (?q=...&tag=...&author=...&post=...&yt=...)
+     * и старого хеша (#author=...&post=...) в модель и поле поиска.
      */
     applyUrlState() {
-        const params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const state = parseUrlState(window.location.href);
 
-        const authorId = params.get('author');
-        const postId = params.get('post');
+        const q = state.q || '';
+        $('#searchInput').val(q);
+        this.toggleClearButton();
 
+        if (state.hasState) {
+            // Наличие хоть одного state-параметра означает, что адрес задаёт
+            // состояние целиком: отсутствующий tag означает «Все теги».
+            this.store.selectedPostTag = state.tag || '';
+            this.store.saveSettings();
+        }
+
+        const authorId = state.author;
+        const postId = state.post;
         this.store.selectedAuthorId = (authorId && this.store.getAuthorById(authorId)) ? authorId : null;
         this.store.selectedPostId = postId || null;
+
+        // Восстанавливаем автора по произведению, если параметр author не указан
+        // или устарел; несуществующий post отбрасываем.
+        if (this.store.selectedPostId) {
+            const owner = (this.store.data.authors || []).find(a =>
+                (a.posts || []).some(p => p.id === this.store.selectedPostId));
+            if (owner) this.store.selectedAuthorId = owner.id;
+            else this.store.selectedPostId = null;
+        }
+
+        this.pendingYouTubeId = state.yt && YT_VIDEO_ID_PATTERN.test(state.yt) ? state.yt : null;
+
+        // Если в адресе уже зафиксирован выбор автора/произведения, не перескакиваем
+        // на первое совпадение при первом refresh после загрузки страницы.
+        this._prevSearchQuery = (state.post || state.author)
+            ? convertEngToRus(q)
+            : '';
+    }
+
+    /**
+     * Восстанавливает открытый YouTube-плеер по параметру yt (или закрывает,
+     * если параметра нет). Вызывается после отрисовки карточек произведений.
+     */
+    restoreYouTubePlayer() {
+        const videoId = this.pendingYouTubeId;
+        this.pendingYouTubeId = null;
+
+        if (!videoId) {
+            if (document.querySelector('.link-yt-player')) {
+                this.ui.closeYouTubePlayer();
+                this.updateUrlState();
+            }
+            return;
+        }
+
+        if (!document.querySelector('.link-yt-player')) {
+            const link = document.querySelector(`.poem-link-badge[data-yt-id="${videoId}"]`);
+            if (link) this.ui.toggleYouTubePlayer(link);
+        }
+        this.updateUrlState();
     }
 
     /**
