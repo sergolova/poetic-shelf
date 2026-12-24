@@ -16,7 +16,7 @@
 const SHOW_STANZA_NUMBERS = true;
 
 /** GET-параметры, в которых хранится состояние интерфейса. */
-const URL_STATE_KEYS = ['q', 'tag', 'author', 'post', 'yt'];
+const URL_STATE_KEYS = ['q', 'tag', 'author', 'post', 'yt', 'playlist', 'video'];
 
 /** Шаблон 11-символьного ID видео YouTube. */
 const YT_VIDEO_ID_PATTERN = /^[\w-]{11}$/;
@@ -26,7 +26,7 @@ const YT_VIDEO_ID_PATTERN = /^[\w-]{11}$/;
  * GET-параметры приоритетнее хеша (#author=...&post=... из старых ссылок).
  * @param {string} href - Текущий адрес страницы.
  * @returns {{ q: string|null, tag: string|null, author: string|null,
- *   post: string|null, yt: string|null, hasState: boolean }}
+ *   post: string|null, yt: string|null, playlist?: boolean, video?: string|null, hasState: boolean }}
  */
 function parseUrlState(href) {
     const url = new URL(href, 'http://localhost/');
@@ -40,7 +40,7 @@ function parseUrlState(href) {
         if (value !== null) merged.set(key, value);
     }
 
-    return {
+    const state = {
         q: merged.get('q'),
         tag: merged.get('tag'),
         author: merged.get('author'),
@@ -48,6 +48,9 @@ function parseUrlState(href) {
         yt: merged.get('yt'),
         hasState: URL_STATE_KEYS.some(key => merged.has(key))
     };
+    if (merged.has('playlist')) state.playlist = ['1', 'true'].includes(merged.get('playlist'));
+    if (merged.has('video')) state.video = merged.get('video');
+    return state;
 }
 
 /**
@@ -55,7 +58,7 @@ function parseUrlState(href) {
  * Неизвестные GET-параметры и прочий хеш сохраняются, а state-ключи
  * из старого хеша удаляются (их значения переезжают в query).
  * @param {string} href - Текущий адрес страницы.
- * @param {Object} state - Поля q, tag, author, post, yt; пустые значения удаляются.
+ * @param {Object} state - Поля q, tag, author, post, yt, playlist, video; пустые значения удаляются.
  * @returns {string} Относительный адрес (pathname + search + hash).
  */
 function buildUrlState(href, state = {}) {
@@ -63,7 +66,9 @@ function buildUrlState(href, state = {}) {
 
     for (const key of URL_STATE_KEYS) {
         const value = state[key];
-        if (value) url.searchParams.set(key, String(value));
+        if (key === 'playlist' ? Boolean(value) : value) {
+            url.searchParams.set(key, key === 'playlist' ? '1' : String(value));
+        }
         else url.searchParams.delete(key);
     }
 
@@ -94,7 +99,10 @@ class PoemApp {
     constructor() {
         this.store = new PoemStore();
         this.mediaController = new YouTubeMediaController({
-            onStateChange: (state) => this.ui?.updateYouTubeControls(state)
+            onStateChange: (state) => {
+                this.ui?.updateYouTubeControls(state);
+                this.ui?.handlePlaylistStateChange(state);
+            }
         });
         this.ui = new PoemUI(this.mediaController);
         this.titleChangeInterval = null;
@@ -352,6 +360,8 @@ class PoemApp {
         }
 
         const authors = this.store.getAuthors(searchQuery);
+        const videoCount = this.ui.collectVideoPlaylist(this.store.data.authors).length;
+        $('#videoPlaylistBtn').prop('disabled', videoCount === 0);
         const prevSearchQuery = this._prevSearchQuery || '';
         const searchChanged = searchQuery !== prevSearchQuery;
         this._prevSearchQuery = searchQuery;
@@ -511,7 +521,7 @@ class PoemApp {
 
     /**
      * Обновляет GET-параметры адреса в соответствии с текущим состоянием:
-     * поиск, фильтр по тегам, автор, произведение и открытый YouTube-плеер.
+     * поиск, фильтр по тегам, выбранные автор и произведение, открытый плеер или плейлист.
      */
     updateUrlState() {
         const searchQuery = String($('#searchInput').val() || '');
@@ -519,13 +529,17 @@ class PoemApp {
         const yt = document.querySelector('.link-yt-player')?.dataset.videoId
             || this.pendingYouTubeId
             || '';
+        const playlistOpen = this.ui.isVideoPlaylistOpen();
+        const playlistVideoId = playlistOpen ? this.ui.getCurrentVideoPlaylistId() : '';
 
         const nextUrl = buildUrlState(window.location.href, {
             q: searchQuery.trim() ? searchQuery : '',
             tag,
             author: this.store.selectedAuthorId || '',
             post: this.store.selectedPostId || '',
-            yt: YT_VIDEO_ID_PATTERN.test(yt) ? yt : ''
+            yt: YT_VIDEO_ID_PATTERN.test(yt) ? yt : '',
+            playlist: playlistOpen ? '1' : '',
+            video: playlistOpen && YT_VIDEO_ID_PATTERN.test(playlistVideoId) ? playlistVideoId : ''
         });
         const currentUrl = window.location.pathname + window.location.search + window.location.hash;
         if (nextUrl === currentUrl) return;
@@ -573,6 +587,9 @@ class PoemApp {
         }
 
         this.pendingYouTubeId = state.yt && YT_VIDEO_ID_PATTERN.test(state.yt) ? state.yt : null;
+        this.pendingVideoPlaylist = state.playlist
+            ? (state.video && YT_VIDEO_ID_PATTERN.test(state.video) ? state.video : '')
+            : null;
 
         // Если в адресе уже зафиксирован выбор автора/произведения, не перескакиваем
         // на первое совпадение при первом refresh после загрузки страницы.
@@ -586,6 +603,15 @@ class PoemApp {
      * если параметра нет). Вызывается после отрисовки карточек произведений.
      */
     restoreYouTubePlayer() {
+        if (this.pendingVideoPlaylist !== null && this.pendingVideoPlaylist !== undefined) {
+            const videoId = this.pendingVideoPlaylist;
+            this.pendingVideoPlaylist = null;
+            this.pendingYouTubeId = null;
+            this.ui.openVideoPlaylist(this.store.data.authors, videoId);
+            this.updateUrlState();
+            return;
+        }
+        if (this.ui.isVideoPlaylistOpen()) this.ui.videoPlaylistModal.hide();
         const videoId = this.pendingYouTubeId;
         this.pendingYouTubeId = null;
 
@@ -1666,6 +1692,7 @@ class PoemApp {
     bindEvents() {
         this.bindResizer();
         this.bindGlobalEvents();
+        this.bindVideoPlaylistEvents();
         this.bindHeaderEvents();
         this.bindSidebarEvents();
         this.bindAuthorEvents();
@@ -1924,6 +1951,34 @@ class PoemApp {
 
             const $pair = this.getLinePair($card, $line);
             $pair.toggleClass('hover', e.type === 'mouseenter');
+        });
+    }
+
+    /** Привязка кнопок общего плейлиста YouTube. */
+    bindVideoPlaylistEvents() {
+        $('#videoPlaylistBtn').on('click', () => {
+            this.ui.openVideoPlaylist(this.store.data.authors);
+            this.updateUrlState();
+        });
+        $('#videoPlaylistPrev').on('click', () => {
+            this.ui.previousVideoPlaylistItem();
+            this.updateUrlState();
+        });
+        $('#videoPlaylistNext').on('click', () => {
+            this.ui.nextVideoPlaylistItem();
+            this.updateUrlState();
+        });
+        $('#videoPlaylistMode').on('change', (e) => this.ui.setVideoPlaylistMode(e.currentTarget.value));
+        $('#videoPlaylistModal').on('hidden.bs.modal', () => this.updateUrlState());
+        $(document).on('change', '.video-playlist-selection-input', (e) => {
+            this.ui.setVideoPlaylistSelection(e.currentTarget.dataset.playlistKey, e.currentTarget.checked);
+        });
+        $(document).on('click', '.video-playlist-item', (e) => {
+            const orderIndex = Number(e.currentTarget.dataset.playlistIndex);
+            if (!Number.isInteger(orderIndex) || orderIndex < 0 || orderIndex >= this.ui.videoPlaylistOrder.length) return;
+            this.ui.videoPlaylistCursor = orderIndex;
+            this.ui.playVideoPlaylistItem();
+            this.updateUrlState();
         });
     }
 

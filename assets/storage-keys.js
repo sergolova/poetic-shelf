@@ -107,7 +107,10 @@ const STORAGE_KEYS = {
     YT_PLAYER_WIDTH: 'ytPlayerWidth',
 
     /** Высота встроенного YouTube-плеера (px). */
-    YT_PLAYER_HEIGHT: 'ytPlayerHeight'
+    YT_PLAYER_HEIGHT: 'ytPlayerHeight',
+
+    /** Видео плейлиста, выключенные пользователем: string[]. */
+    VIDEO_PLAYLIST_EXCLUDED: 'videoPlaylistExcluded'
 };
 
 /** Допустимые значения THEME. */

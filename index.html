@@ -39,6 +39,9 @@
         </div>
 
         <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistBtn">
+                <span aria-hidden="true">▶</span><span class="visually-hidden">Открыть плейлист видео</span>
+            </button>
             <div class="bookmark-dropdown-wrapper position-relative">
                 <button type="button" class="btn btn-vintage-outline btn-sm js-toggle-bookmarks" title="Закладки">
                     <svg class="bookmark-icon bookmark-empty" xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#e5a051" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -674,6 +677,40 @@
                 <button type="button" class="btn btn-accent btn-sm px-4" id="epubDownloadBtn">
                     <i class="bi bi-download me-1"></i> Скачать
                 </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Общий плейлист YouTube-видео -->
+<div class="modal fade" id="videoPlaylistModal" tabindex="-1" aria-labelledby="videoPlaylistNowPlaying" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow">
+            <div class="modal-header border-bottom">
+                <div class="modal-title font-display fw-bold" id="videoPlaylistNowPlaying" aria-live="polite">Выберите видео</div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть плейлист"></button>
+            </div>
+            <div class="modal-body video-playlist-layout">
+                <div class="video-playlist-main">
+                    <div class="link-yt-frame-wrap video-playlist-frame-wrap" id="videoPlaylistFrameWrap"></div>
+                    <div class="video-playlist-controls mt-3">
+                        <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistPrev" aria-label="Предыдущее видео">⏮</button>
+                        <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistNext" aria-label="Следующее видео">⏭</button>
+                        <label class="visually-hidden" for="videoPlaylistMode">Порядок воспроизведения</label>
+                        <select class="form-select form-select-sm video-playlist-mode" id="videoPlaylistMode" aria-label="Порядок воспроизведения">
+                            <option value="linear">По порядку</option>
+                            <option value="repeat">По кругу</option>
+                            <option value="random">Случайно</option>
+                        </select>
+                        <div class="link-yt-volume-control video-playlist-volume" role="group" aria-label="Громкость плеера">
+                            <button type="button" class="link-yt-volume-icon" aria-label="Без звука">🔊</button>
+                            <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость">
+                            <span class="link-yt-volume-value" aria-live="polite"></span>
+                        </div>
+                        <a class="btn btn-link btn-sm" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+                    </div>
+                </div>
+                <div class="video-playlist-queue" id="videoPlaylistItems" aria-label="Список видео"></div>
             </div>
         </div>
     </div>

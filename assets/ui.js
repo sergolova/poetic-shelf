@@ -25,11 +25,252 @@ class PoemUI {
         this.authorModal = new bootstrap.Modal(document.getElementById('authorModal'));
         this.postModal = new bootstrap.Modal(document.getElementById('postModal'));
 
+        this.videoPlaylistModal = new bootstrap.Modal(document.getElementById('videoPlaylistModal'));
+        this.videoPlaylist = [];
+        this.videoPlaylistOrder = [];
+        this.videoPlaylistCursor = 0;
+        this.videoPlaylistMode = 'linear';
+        this.videoPlaylistActive = false;
+        this.videoPlaylistEnded = false;
+        this.videoPlaylistMessageHandler = null;
+        this.videoPlaylistExcluded = this.loadExcludedVideoPlaylistItems();
+        document.getElementById('videoPlaylistModal').addEventListener('hidden.bs.modal', () => this.closeVideoPlaylist());
+
         // Автофокус на textarea при открытии модалки произведения
         document.getElementById('postModal').addEventListener('shown.bs.modal', () => {
             const isHtml = $('#useHtmlToggle').prop('checked');
             $(isHtml ? '#postContentHtml' : '#postContent').focus();
         });
+    }
+
+    /** Собирает все ссылки на YouTube-видео в порядке авторов и произведений. */
+    collectVideoPlaylist(authors) {
+        const items = [];
+        [...(authors || [])].sort(sortAZ).forEach(author => {
+            const authorName = `${author.lastName || ''} ${author.firstName || ''} ${author.surName || ''}`.trim();
+            [...(author.posts || [])]
+                .sort((a, b) => (a.year || 0) - (b.year || 0)
+                    || (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase(), 'ru'))
+                .forEach(post => (post.links || []).forEach((link, linkIndex) => {
+                    const videoId = this.getYouTubeId(link.url);
+                    if (!videoId) return;
+                    items.push({
+                        key: `${author.id || authorName}|${post.id || post.title || ''}|${linkIndex}|${videoId}`,
+                        videoId,
+                        authorName,
+                        postTitle: post.title || 'Без названия',
+                        selected: !this.videoPlaylistExcluded.has(`${author.id || authorName}|${post.id || post.title || ''}|${linkIndex}|${videoId}`)
+                    });
+                }));
+        });
+        return items;
+    }
+
+    /** Открывает общий плейлист всех YouTube-видео библиотеки. */
+    openVideoPlaylist(authors, requestedVideoId = '') {
+        this.closeYouTubePlayer();
+        this.videoPlaylist = this.collectVideoPlaylist(authors);
+        if (!this.videoPlaylist.length) return;
+        const requestedIndex = requestedVideoId
+            ? this.videoPlaylist.findIndex(item => item.videoId === requestedVideoId)
+            : -1;
+        if (requestedIndex >= 0 && !this.videoPlaylist[requestedIndex].selected) {
+            this.videoPlaylist[requestedIndex].selected = true;
+            this.videoPlaylistExcluded.delete(this.videoPlaylist[requestedIndex].key);
+            this.saveExcludedVideoPlaylistItems();
+        }
+        this.videoPlaylistOrder = this.getSelectedVideoPlaylistIndexes();
+        this.videoPlaylistCursor = requestedIndex >= 0
+            ? Math.max(0, this.videoPlaylistOrder.indexOf(requestedIndex))
+            : 0;
+        this.videoPlaylistActive = true;
+        this.videoPlaylistEnded = false;
+        this.renderVideoPlaylistItems();
+        this.updateVideoPlaylistMode();
+        this.videoPlaylistModal.show();
+        if (this.videoPlaylistOrder.length) this.playVideoPlaylistItem();
+        else document.getElementById('videoPlaylistNowPlaying').textContent = 'Отметьте видео, которые хотите воспроизводить';
+    }
+
+    loadExcludedVideoPlaylistItems() {
+        try {
+            const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.VIDEO_PLAYLIST_EXCLUDED) || '[]');
+            return new Set(Array.isArray(value) ? value.filter(item => typeof item === 'string') : []);
+        } catch {
+            return new Set();
+        }
+    }
+
+    saveExcludedVideoPlaylistItems() {
+        try {
+            localStorage.setItem(STORAGE_KEYS.VIDEO_PLAYLIST_EXCLUDED, JSON.stringify([...this.videoPlaylistExcluded]));
+        } catch {
+            // Недоступное хранилище не мешает управлению очередью в этой сессии.
+        }
+    }
+
+    getSelectedVideoPlaylistIndexes() {
+        return this.videoPlaylist.flatMap((item, index) => item.selected ? [index] : []);
+    }
+
+    getCurrentVideoPlaylistId() {
+        const itemIndex = this.videoPlaylistOrder[this.videoPlaylistCursor];
+        return this.videoPlaylist[itemIndex]?.videoId || '';
+    }
+
+    isVideoPlaylistOpen() {
+        return this.videoPlaylistActive;
+    }
+
+    setVideoPlaylistSelection(key, selected, persist = true) {
+        const item = this.videoPlaylist.find(entry => entry.key === key);
+        if (!item) return;
+        item.selected = Boolean(selected);
+        if (item.selected) this.videoPlaylistExcluded.delete(key);
+        else this.videoPlaylistExcluded.add(key);
+        if (persist) this.saveExcludedVideoPlaylistItems();
+
+        const currentIndex = this.videoPlaylistOrder[this.videoPlaylistCursor];
+        this.videoPlaylistOrder = this.getSelectedVideoPlaylistIndexes();
+        if (this.videoPlaylistOrder.includes(currentIndex)) {
+            this.videoPlaylistCursor = this.videoPlaylistOrder.indexOf(currentIndex);
+        } else {
+            this.videoPlaylistCursor = Math.min(this.videoPlaylistCursor, Math.max(0, this.videoPlaylistOrder.length - 1));
+        }
+        this.renderVideoPlaylistItems();
+        if (!this.videoPlaylistOrder.length) {
+            this.videoPlaylistEnded = true;
+            this.mediaController?.detach();
+            document.getElementById('videoPlaylistFrameWrap')?.replaceChildren();
+            document.getElementById('videoPlaylistNowPlaying').textContent = 'Отметьте видео, которые хотите воспроизводить';
+        } else if (currentIndex === undefined || !this.videoPlaylistOrder.includes(currentIndex)) {
+            this.playVideoPlaylistItem();
+        }
+        window.app?.updateUrlState();
+    }
+
+    /** Запускает текущий элемент очереди и подписывает iframe на смену состояния. */
+    playVideoPlaylistItem() {
+        const itemIndex = this.videoPlaylistOrder[this.videoPlaylistCursor];
+        const item = this.videoPlaylist[itemIndex];
+        if (!item) return;
+        this.videoPlaylistEnded = false;
+
+        const wrap = document.getElementById('videoPlaylistFrameWrap');
+        const iframe = document.createElement('iframe');
+        const origin = window.location.origin;
+        const originParam = origin && origin !== 'null' ? `&origin=${encodeURIComponent(origin)}` : '';
+        iframe.src = `https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1${originParam}`;
+        iframe.title = `${item.postTitle} — ${item.authorName}`;
+        iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+        iframe.referrerPolicy = 'strict-origin-when-cross-origin';
+        iframe.allowFullscreen = true;
+
+        if (this.videoPlaylistMessageHandler) window.removeEventListener('message', this.videoPlaylistMessageHandler);
+        wrap.replaceChildren(iframe);
+        this.videoPlaylistMessageHandler = (event) => {
+            if (event.source !== iframe.contentWindow) return;
+            let data = event.data;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch { return; }
+            }
+            if (!data || typeof data !== 'object') return;
+            if (data.event === 'onApiChange' || data.event === 'onReady') this.mediaController?.disableCaptions();
+            const state = data?.info?.playerState ?? (data?.event === 'onStateChange' ? data.info : undefined);
+            if (typeof state === 'number') this.mediaController?.handleStateChange(state);
+        };
+        window.addEventListener('message', this.videoPlaylistMessageHandler);
+        iframe.addEventListener('load', () => {
+            if (!iframe.isConnected) return;
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
+            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange', 'onApiChange', 'onReady'] }), '*');
+            this.mediaController?.applyVolume();
+            this.mediaController?.disableCaptions();
+        });
+
+        this.mediaController?.attach(iframe, { title: item.postTitle, artist: item.authorName });
+        document.getElementById('videoPlaylistNowPlaying').textContent = `${item.authorName} — ${item.postTitle}`;
+        document.getElementById('videoPlaylistExternal').href = `https://www.youtube.com/watch?v=${item.videoId}`;
+        this.renderVideoPlaylistItems();
+    }
+
+    /** Автоматически переходит дальше после окончания видео. */
+    handlePlaylistStateChange(state) {
+        if (state === 0 && this.videoPlaylistActive && !this.videoPlaylistEnded) {
+            this.videoPlaylistEnded = true;
+            this.nextVideoPlaylistItem();
+            window.app?.updateUrlState();
+        }
+    }
+
+    previousVideoPlaylistItem() {
+        if (!this.videoPlaylistOrder.length) return;
+        this.videoPlaylistCursor = (this.videoPlaylistCursor - 1 + this.videoPlaylistOrder.length) % this.videoPlaylistOrder.length;
+        this.playVideoPlaylistItem();
+    }
+
+    nextVideoPlaylistItem() {
+        if (!this.videoPlaylistOrder.length) return;
+        if (this.videoPlaylistCursor + 1 >= this.videoPlaylistOrder.length) {
+            if (this.videoPlaylistMode === 'repeat') this.videoPlaylistCursor = 0;
+            else if (this.videoPlaylistMode === 'random') {
+                this.videoPlaylistCursor = this.getRandomNextVideoPlaylistCursor();
+            } else return;
+        } else {
+            this.videoPlaylistCursor = this.videoPlaylistMode === 'random'
+                ? this.getRandomNextVideoPlaylistCursor()
+                : this.videoPlaylistCursor + 1;
+        }
+        this.playVideoPlaylistItem();
+    }
+
+    getRandomNextVideoPlaylistCursor() {
+        if (this.videoPlaylistOrder.length <= 1) return 0;
+        const choices = this.videoPlaylistOrder.map((_, index) => index).filter(index => index !== this.videoPlaylistCursor);
+        return choices[Math.floor(Math.random() * choices.length)];
+    }
+
+    setVideoPlaylistMode(mode) {
+        if (!['repeat', 'random', 'linear'].includes(mode)) mode = 'linear';
+        this.videoPlaylistMode = mode;
+        this.updateVideoPlaylistMode();
+    }
+
+    renderVideoPlaylistItems() {
+        const container = document.getElementById('videoPlaylistItems');
+        if (!container) return;
+        container.innerHTML = this.videoPlaylist.map((item, itemIndex) => {
+            const orderIndex = this.videoPlaylistOrder.indexOf(itemIndex);
+            const selected = item.selected;
+            const active = selected && orderIndex === this.videoPlaylistCursor;
+            return `<div class="video-playlist-row">
+                <label class="video-playlist-selection" title="${selected ? 'Исключить из плейлиста' : 'Добавить в плейлист'}">
+                    <input type="checkbox" class="video-playlist-selection-input" data-playlist-key="${escapeHtml(item.key)}"${selected ? ' checked' : ''} aria-label="Воспроизводить: ${escapeHtml(item.postTitle)}">
+                    <span class="video-playlist-checkmark" aria-hidden="true">✓</span>
+                </label>
+                <button type="button" class="video-playlist-item${active ? ' active' : ''}" data-playlist-index="${orderIndex}"${selected ? '' : ' disabled'}${active ? ' aria-current="true"' : ''}>
+                    <span class="video-playlist-item-title">${escapeHtml(item.postTitle)}</span>
+                    <span class="video-playlist-item-author">${escapeHtml(item.authorName)}</span>
+                </button>
+            </div>`;
+        }).join('');
+    }
+
+    updateVideoPlaylistMode() {
+        const select = document.getElementById('videoPlaylistMode');
+        if (select) select.value = this.videoPlaylistMode;
+    }
+
+    /** Останавливает iframe и снимает обработчик событий при закрытии окна. */
+    closeVideoPlaylist() {
+        if (this.videoPlaylistMessageHandler) {
+            window.removeEventListener('message', this.videoPlaylistMessageHandler);
+            this.videoPlaylistMessageHandler = null;
+        }
+        this.mediaController?.detach();
+        document.getElementById('videoPlaylistFrameWrap')?.replaceChildren();
+        this.videoPlaylistEnded = false;
+        this.videoPlaylistActive = false;
     }
 
 
@@ -1321,7 +1562,9 @@ class PoemUI {
      * @param {Object} state - Состояние от YouTubeMediaController.
      */
     updateYouTubeControls(state) {
-        const player = document.querySelector('.link-yt-player');
+        const player = this.videoPlaylistActive
+            ? document.getElementById('videoPlaylistModal')
+            : document.querySelector('.link-yt-player');
         if (!player) return;
         const volumeIcon = player.querySelector('.link-yt-volume-icon');
         const volumeInput = player.querySelector('.link-yt-volume');
