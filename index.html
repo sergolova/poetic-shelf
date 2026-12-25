@@ -686,7 +686,7 @@
 <div class="modal fade" id="videoPlaylistModal" tabindex="-1" aria-labelledby="videoPlaylistNowPlaying" aria-hidden="true">
     <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
         <div class="modal-content border-0 shadow">
-            <div class="modal-header border-bottom">
+            <div class="modal-header border-bottom video-playlist-drag-area">
                 <div class="modal-title font-display fw-bold" id="videoPlaylistNowPlaying" aria-live="polite">Выберите видео</div>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Закрыть плейлист"></button>
             </div>
@@ -696,21 +696,25 @@
                     <div class="video-playlist-controls mt-3">
                         <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistPrev" aria-label="Предыдущее видео">⏮</button>
                         <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistNext" aria-label="Следующее видео">⏭</button>
-                        <label class="visually-hidden" for="videoPlaylistMode">Порядок воспроизведения</label>
-                        <select class="form-select form-select-sm video-playlist-mode" id="videoPlaylistMode" aria-label="Порядок воспроизведения">
-                            <option value="linear">По порядку</option>
-                            <option value="repeat">По кругу</option>
-                            <option value="random">Случайно</option>
-                        </select>
+                        <div class="btn-group btn-group-sm video-playlist-mode" role="group" id="videoPlaylistMode" aria-label="Порядок воспроизведения">
+                            <input type="radio" class="btn-check video-playlist-mode-input" name="videoPlaylistMode" id="videoPlaylistLinear" value="linear" checked aria-label="По порядку">
+                            <label class="btn btn-vintage-outline" for="videoPlaylistLinear" title="По порядку">→</label>
+
+                            <input type="radio" class="btn-check video-playlist-mode-input" name="videoPlaylistMode" id="videoPlaylistRepeat" value="repeat" aria-label="По кругу">
+                            <label class="btn btn-vintage-outline" for="videoPlaylistRepeat" title="По кругу">↻</label>
+
+                            <input type="radio" class="btn-check video-playlist-mode-input" name="videoPlaylistMode" id="videoPlaylistRandom" value="random" aria-label="Случайно">
+                            <label class="btn btn-vintage-outline" for="videoPlaylistRandom" title="Случайно"><span class="monochrome-emoji">🎲</span></label>
+                        </div>
                         <div class="link-yt-volume-control video-playlist-volume" role="group" aria-label="Громкость плеера">
                             <button type="button" class="link-yt-volume-icon" aria-label="Без звука">🔊</button>
                             <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость">
                             <span class="link-yt-volume-value" aria-live="polite"></span>
                         </div>
-                        <a class="btn btn-link btn-sm" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+                        <a class="link-yt-open-external" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
                     </div>
                 </div>
-                <div class="video-playlist-queue" id="videoPlaylistItems" aria-label="Список видео"></div>
+                <div class="video-playlist-queue custom-scrollbar" id="videoPlaylistItems" aria-label="Список видео"></div>
             </div>
         </div>
     </div>

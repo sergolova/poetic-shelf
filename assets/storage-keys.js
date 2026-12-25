@@ -110,7 +110,13 @@ const STORAGE_KEYS = {
     YT_PLAYER_HEIGHT: 'ytPlayerHeight',
 
     /** Видео плейлиста, выключенные пользователем: string[]. */
-    VIDEO_PLAYLIST_EXCLUDED: 'videoPlaylistExcluded'
+    VIDEO_PLAYLIST_EXCLUDED: 'videoPlaylistExcluded',
+
+    /** Режим воспроизведения плейлиста: VIDEO_PLAYLIST_MODES.* */
+    VIDEO_PLAYLIST_MODE: 'videoPlaylistMode',
+
+    /** Кеш превью YouTube: { [videoId]: dataURL }. */
+    YT_THUMB_CACHE: 'ytThumbCache'
 };
 
 /** Допустимые значения THEME. */
@@ -157,6 +163,13 @@ const TIMELINE_VIEWS = {
     DOTS: 'dots'
 };
 
+/** Допустимые значения режима воспроизведения общего плейлиста YouTube. */
+const VIDEO_PLAYLIST_MODES = {
+    LINEAR: 'linear',
+    REPEAT: 'repeat',
+    RANDOM: 'random'
+};
+
 /** Значение по умолчанию для ключа, когда оно ещё не записано. */
 const STORAGE_DEFAULTS = {
     THEME: THEME.LIGHT,
@@ -169,7 +182,8 @@ const STORAGE_DEFAULTS = {
     QUIZ_TAGS: null,
     YT_VOLUME: 100,
     YT_PLAYER_WIDTH: null,
-    YT_PLAYER_HEIGHT: null
+    YT_PLAYER_HEIGHT: null,
+    VIDEO_PLAYLIST_MODE: VIDEO_PLAYLIST_MODES.LINEAR
 };
 
 /** Название и подзаголовок книги по умолчанию (прежние захардкоженные). */

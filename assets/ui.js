@@ -7,6 +7,11 @@
  * ==========================================================================
  */
 
+/** Максимум сохранённых превью YouTube в localStorage (по ~6-10 КБ каждое). */
+const YT_THUMB_CACHE_LIMIT = 120;
+/** Версия формата кеша: при смене обрезки старые превью отбрасываются. */
+const YT_THUMB_CACHE_VERSION = 2;
+
 class PoemUI {
 
     /* ==========================================================================
@@ -29,10 +34,17 @@ class PoemUI {
         this.videoPlaylist = [];
         this.videoPlaylistOrder = [];
         this.videoPlaylistCursor = 0;
-        this.videoPlaylistMode = 'linear';
+        this.videoPlaylistMode = this.loadVideoPlaylistMode();
         this.videoPlaylistActive = false;
         this.videoPlaylistEnded = false;
         this.videoPlaylistMessageHandler = null;
+        this.videoPlaylistThumbObserver = null;
+        /** Индексы уже воспроизведённых айтемов для кнопки «Назад». */
+        this.videoPlaylistHistory = [];
+        /** Кеш превью YouTube в памяти (зеркало localStorage). */
+        this.youtubeThumbCache = this.loadYouTubeThumbCache();
+        /** ID видео, чьё превью уже не удалось загрузить (чтобы не дёргать сеть повторно). */
+        this.youtubeThumbFailed = new Set();
         this.videoPlaylistExcluded = this.loadExcludedVideoPlaylistItems();
         document.getElementById('videoPlaylistModal').addEventListener('hidden.bs.modal', () => this.closeVideoPlaylist());
 
@@ -57,6 +69,8 @@ class PoemUI {
                     items.push({
                         key: `${author.id || authorName}|${post.id || post.title || ''}|${linkIndex}|${videoId}`,
                         videoId,
+                        authorId: author.id || '',
+                        postId: post.id || '',
                         authorName,
                         postTitle: post.title || 'Без названия',
                         selected: !this.videoPlaylistExcluded.has(`${author.id || authorName}|${post.id || post.title || ''}|${linkIndex}|${videoId}`)
@@ -85,11 +99,32 @@ class PoemUI {
             : 0;
         this.videoPlaylistActive = true;
         this.videoPlaylistEnded = false;
+        this.videoPlaylistHistory = [];
         this.renderVideoPlaylistItems();
         this.updateVideoPlaylistMode();
         this.videoPlaylistModal.show();
         if (this.videoPlaylistOrder.length) this.playVideoPlaylistItem();
         else document.getElementById('videoPlaylistNowPlaying').textContent = 'Отметьте видео, которые хотите воспроизводить';
+    }
+
+    /** Читает сохранённый режим воспроизведения плейлиста. */
+    loadVideoPlaylistMode() {
+        const fallback = STORAGE_DEFAULTS.VIDEO_PLAYLIST_MODE;
+        try {
+            const value = localStorage.getItem(STORAGE_KEYS.VIDEO_PLAYLIST_MODE);
+            return Object.values(VIDEO_PLAYLIST_MODES).includes(value) ? value : fallback;
+        } catch {
+            return fallback;
+        }
+    }
+
+    /** Запоминает выбранный режим воспроизведения плейлиста. */
+    saveVideoPlaylistMode(mode) {
+        try {
+            localStorage.setItem(STORAGE_KEYS.VIDEO_PLAYLIST_MODE, mode);
+        } catch {
+            // Недоступное хранилище не мешает управлению очередью в этой сессии.
+        }
     }
 
     loadExcludedVideoPlaylistItems() {
@@ -135,6 +170,7 @@ class PoemUI {
         if (this.videoPlaylistOrder.includes(currentIndex)) {
             this.videoPlaylistCursor = this.videoPlaylistOrder.indexOf(currentIndex);
         } else {
+            this.pushVideoPlaylistHistory(currentIndex);
             this.videoPlaylistCursor = Math.min(this.videoPlaylistCursor, Math.max(0, this.videoPlaylistOrder.length - 1));
         }
         this.renderVideoPlaylistItems();
@@ -161,7 +197,6 @@ class PoemUI {
         const origin = window.location.origin;
         const originParam = origin && origin !== 'null' ? `&origin=${encodeURIComponent(origin)}` : '';
         iframe.src = `https://www.youtube-nocookie.com/embed/${item.videoId}?autoplay=1&rel=0&cc_load_policy=0&enablejsapi=1${originParam}`;
-        iframe.title = `${item.postTitle} — ${item.authorName}`;
         iframe.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
         iframe.referrerPolicy = 'strict-origin-when-cross-origin';
         iframe.allowFullscreen = true;
@@ -183,44 +218,96 @@ class PoemUI {
         iframe.addEventListener('load', () => {
             if (!iframe.isConnected) return;
             iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
-            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange', 'onApiChange', 'onReady'] }), '*');
+            for (const eventName of ['onStateChange', 'onApiChange', 'onReady']) {
+                iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [eventName] }), '*');
+            }
             this.mediaController?.applyVolume();
             this.mediaController?.disableCaptions();
         });
 
         this.mediaController?.attach(iframe, { title: item.postTitle, artist: item.authorName });
-        document.getElementById('videoPlaylistNowPlaying').textContent = `${item.authorName} — ${item.postTitle}`;
+        document.getElementById('videoPlaylistNowPlaying').innerHTML =
+            `<button type="button" class="video-playlist-title-link" data-author-id="${escapeHtml(item.authorId)}" title="Перейти к автору">${escapeHtml(item.authorName)}</button>`
+            + ' — '
+            + `<button type="button" class="video-playlist-title-link" data-author-id="${escapeHtml(item.authorId)}" data-post-id="${escapeHtml(item.postId)}" title="Перейти к произведению">${escapeHtml(item.postTitle)}</button>`;
         document.getElementById('videoPlaylistExternal').href = `https://www.youtube.com/watch?v=${item.videoId}`;
         this.renderVideoPlaylistItems();
     }
 
-    /** Автоматически переходит дальше после окончания видео. */
+    /** Автоматически повторяет видео или переходит к следующему после окончания. */
     handlePlaylistStateChange(state) {
-        if (state === 0 && this.videoPlaylistActive && !this.videoPlaylistEnded) {
-            this.videoPlaylistEnded = true;
+        const code = typeof state === 'number' ? state : state?.state;
+        if (code !== 0 || !this.videoPlaylistActive || this.videoPlaylistEnded) return;
+        this.videoPlaylistEnded = true;
+        if (this.videoPlaylistMode === 'repeat') {
+            this.repeatVideoPlaylistItem();
+        } else {
             this.nextVideoPlaylistItem();
             window.app?.updateUrlState();
         }
     }
 
+    /** Повторяет текущее видео в режиме «По кругу» без пересоздания iframe. */
+    repeatVideoPlaylistItem() {
+        const iframe = document.getElementById('videoPlaylistFrameWrap')?.querySelector('iframe');
+        if (!iframe || this.mediaController?.iframe !== iframe) return;
+        // Новый iframe с autoplay может быть заблокирован политикой автовоспроизведения,
+        // поэтому перематываем уже запущенный плеер через JS API.
+        this.mediaController.send('seekTo', [0, true]);
+        this.mediaController.play();
+        this.mediaController.disableCaptions();
+        this.videoPlaylistEnded = false;
+    }
+
+    /** Запоминает индекс айтема перед переходом к другому (для кнопки «Назад»). */
+    pushVideoPlaylistHistory(itemIndex = this.videoPlaylistOrder[this.videoPlaylistCursor]) {
+        if (itemIndex === undefined) return;
+        if (this.videoPlaylistHistory.at(-1) !== itemIndex) {
+            this.videoPlaylistHistory.push(itemIndex);
+            if (this.videoPlaylistHistory.length > 100) this.videoPlaylistHistory.shift();
+        }
+    }
+
+    /** Возвращается к уже воспроизведённым роликам, независимо от режима очереди. */
     previousVideoPlaylistItem() {
-        if (!this.videoPlaylistOrder.length) return;
-        this.videoPlaylistCursor = (this.videoPlaylistCursor - 1 + this.videoPlaylistOrder.length) % this.videoPlaylistOrder.length;
+        let previousCursor;
+        while (this.videoPlaylistHistory.length) {
+            const candidate = this.videoPlaylistHistory.pop();
+            const cursor = this.videoPlaylistOrder.indexOf(candidate);
+            if (cursor >= 0) {
+                previousCursor = cursor;
+                break;
+            }
+        }
+        if (previousCursor === undefined) return;
+        this.videoPlaylistCursor = previousCursor;
+        this.playVideoPlaylistItem();
+    }
+
+    /** Переключает плейлист на выбранную строку, запоминая предыдущий ролик. */
+    selectVideoPlaylistCursor(orderIndex) {
+        if (!Number.isInteger(orderIndex) || orderIndex < 0 || orderIndex >= this.videoPlaylistOrder.length) return;
+        if (orderIndex === this.videoPlaylistCursor) return;
+        this.pushVideoPlaylistHistory();
+        this.videoPlaylistCursor = orderIndex;
         this.playVideoPlaylistItem();
     }
 
     nextVideoPlaylistItem() {
         if (!this.videoPlaylistOrder.length) return;
+        let nextCursor = null;
         if (this.videoPlaylistCursor + 1 >= this.videoPlaylistOrder.length) {
-            if (this.videoPlaylistMode === 'repeat') this.videoPlaylistCursor = 0;
-            else if (this.videoPlaylistMode === 'random') {
-                this.videoPlaylistCursor = this.getRandomNextVideoPlaylistCursor();
-            } else return;
+            if (this.videoPlaylistMode === 'random') {
+                nextCursor = this.getRandomNextVideoPlaylistCursor();
+            }
         } else {
-            this.videoPlaylistCursor = this.videoPlaylistMode === 'random'
+            nextCursor = this.videoPlaylistMode === 'random'
                 ? this.getRandomNextVideoPlaylistCursor()
                 : this.videoPlaylistCursor + 1;
         }
+        if (nextCursor === null || nextCursor === this.videoPlaylistCursor) return;
+        this.pushVideoPlaylistHistory();
+        this.videoPlaylistCursor = nextCursor;
         this.playVideoPlaylistItem();
     }
 
@@ -231,8 +318,11 @@ class PoemUI {
     }
 
     setVideoPlaylistMode(mode) {
-        if (!['repeat', 'random', 'linear'].includes(mode)) mode = 'linear';
+        if (!Object.values(VIDEO_PLAYLIST_MODES).includes(mode)) {
+            mode = STORAGE_DEFAULTS.VIDEO_PLAYLIST_MODE;
+        }
         this.videoPlaylistMode = mode;
+        this.saveVideoPlaylistMode(mode);
         this.updateVideoPlaylistMode();
     }
 
@@ -243,22 +333,50 @@ class PoemUI {
             const orderIndex = this.videoPlaylistOrder.indexOf(itemIndex);
             const selected = item.selected;
             const active = selected && orderIndex === this.videoPlaylistCursor;
+            const thumbUrl = this.getYouTubeThumbUrl(item.videoId);
+            const thumb = this.youtubeThumbFailed.has(item.videoId) ? '' :
+                `<span class="video-playlist-thumb" data-yt-id="${escapeHtml(item.videoId)}" data-yt-thumb="${escapeHtml(thumbUrl)}"></span>`;
             return `<div class="video-playlist-row">
-                <label class="video-playlist-selection" title="${selected ? 'Исключить из плейлиста' : 'Добавить в плейлист'}">
+                <label class="video-playlist-selection">
                     <input type="checkbox" class="video-playlist-selection-input" data-playlist-key="${escapeHtml(item.key)}"${selected ? ' checked' : ''} aria-label="Воспроизводить: ${escapeHtml(item.postTitle)}">
                     <span class="video-playlist-checkmark" aria-hidden="true">✓</span>
                 </label>
                 <button type="button" class="video-playlist-item${active ? ' active' : ''}" data-playlist-index="${orderIndex}"${selected ? '' : ' disabled'}${active ? ' aria-current="true"' : ''}>
-                    <span class="video-playlist-item-title">${escapeHtml(item.postTitle)}</span>
-                    <span class="video-playlist-item-author">${escapeHtml(item.authorName)}</span>
+                    ${thumb}
+                    <span class="video-playlist-item-text">
+                        <span class="video-playlist-item-title">${escapeHtml(item.postTitle)}</span>
+                        <span class="video-playlist-item-author">${escapeHtml(item.authorName)}</span>
+                    </span>
                 </button>
             </div>`;
         }).join('');
+        this.observeVideoPlaylistThumbs(container);
+    }
+
+    /** Запрашивает превью только для видимых строк очереди плейлиста. */
+    observeVideoPlaylistThumbs(container) {
+        this.videoPlaylistThumbObserver?.disconnect();
+        this.videoPlaylistThumbObserver = null;
+        const thumbs = container.querySelectorAll('.video-playlist-thumb:not([data-loaded])');
+        if (!thumbs.length) return;
+        if (typeof IntersectionObserver === 'undefined') {
+            thumbs.forEach(thumb => this.loadYouTubePreview(thumb));
+            return;
+        }
+        this.videoPlaylistThumbObserver = new IntersectionObserver((entries, observer) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting) continue;
+                observer.unobserve(entry.target);
+                this.loadYouTubePreview(entry.target);
+            }
+        }, { root: container, rootMargin: '80px 0px' });
+        thumbs.forEach(thumb => this.videoPlaylistThumbObserver.observe(thumb));
     }
 
     updateVideoPlaylistMode() {
-        const select = document.getElementById('videoPlaylistMode');
-        if (select) select.value = this.videoPlaylistMode;
+        document.querySelectorAll('input[name="videoPlaylistMode"]').forEach(input => {
+            input.checked = input.value === this.videoPlaylistMode;
+        });
     }
 
     /** Останавливает iframe и снимает обработчик событий при закрытии окна. */
@@ -267,10 +385,13 @@ class PoemUI {
             window.removeEventListener('message', this.videoPlaylistMessageHandler);
             this.videoPlaylistMessageHandler = null;
         }
+        this.videoPlaylistThumbObserver?.disconnect();
+        this.videoPlaylistThumbObserver = null;
         this.mediaController?.detach();
         document.getElementById('videoPlaylistFrameWrap')?.replaceChildren();
         this.videoPlaylistEnded = false;
         this.videoPlaylistActive = false;
+        this.videoPlaylistHistory = [];
     }
 
 
@@ -887,7 +1008,7 @@ class PoemUI {
                 // кладём в data-атрибут, картинку подгружает
                 // loadYouTubeThumbnails() по наведению; без сети элемент
                 // тихо исчезает (см. onerror в ui.js).
-                const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-thumb="https://i.ytimg.com/vi/${ytId}/hqdefault.jpg"></span>` : '';
+                const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-id="${ytId}" data-yt-thumb="${this.getYouTubeThumbUrl(ytId)}"></span>` : '';
                 return `<div class="poem-link-item link-tooltip-container position-relative">
                  <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge"${ytId ? ` data-yt-id="${ytId}" aria-expanded="false"` : ''}>${icon} ${escapeHtml(l.title || displayUrl)}${ytId ? '' : ' ↗'}</a>
                  <button type="button" class="copy-poem-link-btn" data-url="${escapeHtml(l.url)}" title="Скопировать ссылку" aria-label="Скопировать ссылку">⧉</button>
@@ -1395,6 +1516,17 @@ class PoemUI {
         }
     }
 
+    /**
+     * Адрес превью видео YouTube.
+     * Один и тот же URL используется в подсказках ссылок и в плейлисте,
+     * поэтому браузер переиспользует уже загруженную картинку из кеша.
+     * @param {string} videoId - 11-символьный ID видео.
+     * @returns {string}
+     */
+    getYouTubeThumbUrl(videoId) {
+        return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    }
+
     /** Закрывает активный встроенный плеер YouTube и отвязывает медиаконтроллер. */
     closeYouTubePlayer() {
         const existingPlayer = document.querySelector('.link-yt-player');
@@ -1487,7 +1619,10 @@ class PoemUI {
         iframe.addEventListener('load', () => {
             // Подписка на события плеера (протокол YouTube iframe widget).
             iframe.contentWindow?.postMessage(JSON.stringify({ event: 'listening' }), '*');
-            iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange', 'onApiChange', 'onReady'] }), '*');
+            // Каждое событие подписывается отдельной командой (протокол addEventListener).
+            for (const eventName of ['onStateChange', 'onApiChange', 'onReady']) {
+                iframe.contentWindow?.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: [eventName] }), '*');
+            }
             // Первая команда setVolume могла уйти до готовности JS API.
             this.mediaController?.applyVolume();
             this.mediaController?.disableCaptions();
@@ -1679,23 +1814,150 @@ class PoemUI {
     loadYouTubeThumbnails(e) {
         const tooltipContainer = e.target.closest('.link-tooltip-container');
         const container = tooltipContainer ? tooltipContainer.querySelector('.link-yt-tooltip') : null;
-        if (!container || container.dataset.loaded) return;
+        if (container) this.loadYouTubePreview(container);
+    }
 
+    /** Читает сохранённый кеш превью из localStorage. */
+    loadYouTubeThumbCache() {
+        try {
+            const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.YT_THUMB_CACHE) || 'null');
+            // Старый кеш без версии хранил растянутые картинки — отбрасываем.
+            if (value?.version === YT_THUMB_CACHE_VERSION && value.thumbs && typeof value.thumbs === 'object') {
+                return value.thumbs;
+            }
+        } catch {
+            // Повреждённый JSON не мешает загрузке превью заново.
+        }
+        return {};
+    }
+
+    /** Сохраняет превью в постоянный кеш, ограничивая его размер. */
+    saveYouTubeThumb(videoId, dataUrl) {
+        if (!videoId || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) return;
+        this.youtubeThumbCache[videoId] = dataUrl;
+        const keys = Object.keys(this.youtubeThumbCache);
+        if (keys.length > YT_THUMB_CACHE_LIMIT) {
+            for (const key of keys.slice(0, keys.length - YT_THUMB_CACHE_LIMIT)) {
+                delete this.youtubeThumbCache[key];
+            }
+        }
+        const payload = () => JSON.stringify({
+            version: YT_THUMB_CACHE_VERSION,
+            thumbs: this.youtubeThumbCache
+        });
+        try {
+            localStorage.setItem(STORAGE_KEYS.YT_THUMB_CACHE, payload());
+        } catch {
+            // При нехватке места выбрасываем самые старые превью, пока запись не пройдёт.
+            for (const key of Object.keys(this.youtubeThumbCache)) {
+                delete this.youtubeThumbCache[key];
+                try {
+                    localStorage.setItem(STORAGE_KEYS.YT_THUMB_CACHE, payload());
+                    return;
+                } catch {
+                    // Пробуем освободить ещё одно место.
+                }
+            }
+            console.warn('[YouTubeThumb] Не удалось сохранить кеш превью в localStorage');
+        }
+    }
+
+    /** Обрезает превью до 16:9 по центру и уменьшает до 160×90 без растяжения. */
+    cacheThumbnailFromImage(videoId, img) {
+        try {
+            const srcWidth = img.naturalWidth || img.width;
+            const srcHeight = img.naturalHeight || img.height;
+            if (!srcWidth || !srcHeight) return;
+
+            const width = 160;
+            const height = 90;
+            const targetRatio = width / height;
+            let sx = 0;
+            let sy = 0;
+            let sw = srcWidth;
+            let sh = srcHeight;
+            // hqdefault.jpg имеет пропорции 4:3 с чёрными полями сверху и снизу:
+            // обрезка по центру до 16:9 убирает поля и не искажает картинку.
+            if (sw / sh > targetRatio) {
+                sw = Math.round(sh * targetRatio);
+                sx = Math.round((srcWidth - sw) / 2);
+            } else {
+                sh = Math.round(sw / targetRatio);
+                sy = Math.round((srcHeight - sh) / 2);
+            }
+
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, width, height);
+            this.saveYouTubeThumb(videoId, canvas.toDataURL('image/jpeg', 0.75));
+        } catch {
+            // Без CORS canvas «загрязнён» — оставляем только браузерный кеш.
+        }
+    }
+
+    /** Сообщает об ошибке превью и убирает контейнер. */
+    handleYouTubeThumbError(container, src, videoId) {
+        console.warn('[YouTubeThumb] Failed to load preview:', src);
+        if (videoId) this.youtubeThumbFailed.add(videoId);
+        container.remove();
+    }
+
+    /**
+     * Загружает превью в контейнер с data-yt-thumb.
+     * Сначала берёт картинку из постоянного кеша в localStorage, поэтому после
+     * перезагрузки страницы внешний запрос не выполняется. При первом показе
+     * картинка загружается с i.ytimg.com (CORS разрешён) и сохраняется в кеш.
+     * Используется и подсказками ссылок, и строками плейлиста;
+     * при отсутствии сети контейнер тихо убирается.
+     * @param {HTMLElement} container
+     */
+    loadYouTubePreview(container) {
+        if (!container || container.dataset.loaded || !container.isConnected) return;
         const src = container.dataset.ytThumb;
-        if (!src) return;
+        const videoId = container.dataset.ytId;
+        if (!src || (videoId && this.youtubeThumbFailed.has(videoId))) {
+            container.remove();
+            return;
+        }
         container.dataset.loaded = '1';
 
         const img = document.createElement('img');
         img.alt = 'Превью видео';
         img.loading = 'lazy';
-        img.onerror = () => {
-            console.warn('[YouTubeThumb] Failed to load preview:', src);
-            container.remove();
-        };
+
+        const cached = videoId ? this.youtubeThumbCache[videoId] : null;
+        if (typeof cached === 'string' && cached.startsWith('data:image/')) {
+            img.src = cached;
+            container.appendChild(img);
+            return;
+        }
+
+        // Уникальный query исключает повторное использование браузерного кеша,
+        // сохранённого без CORS-заголовка: иначе canvas «загрязняется» и превью
+        // не попадает в постоянный кеш, вызывая запрос при каждой перезагрузке.
+        const corsSrc = `${src}${src.includes('?') ? '&' : '?'}v=${YT_THUMB_CACHE_VERSION}`;
+        img.crossOrigin = 'anonymous';
         img.onload = () => {
-            console.log('[YouTubeThumb] Preview loaded:', src);
+            if (videoId) this.cacheThumbnailFromImage(videoId, img);
         };
-        img.src = src;
+        img.onerror = () => {
+            // Если CORS не сработал, показываем картинку обычным образом
+            // (через браузерный кеш), но без сохранения в наш кеш.
+            if (img.crossOrigin) {
+                const fallback = document.createElement('img');
+                fallback.alt = 'Превью видео';
+                fallback.loading = 'lazy';
+                fallback.onerror = () => this.handleYouTubeThumbError(container, src, videoId);
+                fallback.src = src;
+                container.replaceChildren(fallback);
+                return;
+            }
+            this.handleYouTubeThumbError(container, src, videoId);
+        };
+        img.src = corsSrc;
         container.appendChild(img);
     }
 }

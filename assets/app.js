@@ -1968,7 +1968,10 @@ class PoemApp {
             this.ui.nextVideoPlaylistItem();
             this.updateUrlState();
         });
-        $('#videoPlaylistMode').on('change', (e) => this.ui.setVideoPlaylistMode(e.currentTarget.value));
+        $(document).on('change', 'input[name="videoPlaylistMode"]', (e) => {
+            this.ui.setVideoPlaylistMode(e.currentTarget.value);
+            this.updateUrlState();
+        });
         // Нативный hidden приходит после обработчика PoemUI, который снимает
         // флаг открытого плейлиста; иначе URL сохранял старые playlist/video.
         document.getElementById('videoPlaylistModal').addEventListener('hidden.bs.modal', () => this.updateUrlState());
@@ -1977,10 +1980,66 @@ class PoemApp {
         });
         $(document).on('click', '.video-playlist-item', (e) => {
             const orderIndex = Number(e.currentTarget.dataset.playlistIndex);
-            if (!Number.isInteger(orderIndex) || orderIndex < 0 || orderIndex >= this.ui.videoPlaylistOrder.length) return;
-            this.ui.videoPlaylistCursor = orderIndex;
-            this.ui.playVideoPlaylistItem();
+            this.ui.selectVideoPlaylistCursor(orderIndex);
             this.updateUrlState();
+        });
+        // Клик по автору или произведению в шапке плейлиста переводит к нему
+        // в библиотеке, не закрывая окно плейлиста.
+        $(document).on('click', '.video-playlist-title-link', (e) => {
+            const link = e.currentTarget;
+            this.navigateToLibraryItem(link.dataset.authorId, link.dataset.postId || null);
+        });
+        this.bindVideoPlaylistDrag();
+    }
+
+    /** Переход к автору или произведению из шапки плейлиста без его закрытия. */
+    navigateToLibraryItem(authorId, postId = null) {
+        const author = authorId ? this.store.getAuthorById(authorId) : null;
+        if (!author) return;
+        const previousAuthorId = this.store.selectedAuthorId;
+        const hadSearch = Boolean($('#searchInput').val());
+        if (hadSearch) this.resetSearchQuery();
+        this.store.selectedAuthorId = author.id;
+        this.store.selectedPostId = postId && (author.posts || []).some(p => p.id === postId) ? postId : null;
+        this.store.markAsViewed(author.id);
+        this.updatePoemSelection(previousAuthorId,
+            hadSearch || this.store.authorSortMode === SORT_AUTHORS.RECENT);
+        if (this.store.selectedPostId) this.ui.scrollToPost(author.id, this.store.selectedPostId);
+        else this.ui.scrollToAuthor(author.id);
+    }
+
+    /** Перетаскивание окна плейлиста за свободное место в хедере. */
+    bindVideoPlaylistDrag() {
+        const modal = document.getElementById('videoPlaylistModal');
+        const dialog = modal.querySelector('.modal-dialog');
+        let dragOrigin = null;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        modal.addEventListener('pointerdown', (e) => {
+            if (e.button !== 0) return;
+            if (!e.target.closest('.video-playlist-drag-area')) return;
+            if (e.target.closest('button, a, input, select, label')) return;
+            e.preventDefault();
+            dragOrigin = { x: e.clientX - offsetX, y: e.clientY - offsetY };
+            dialog.classList.add('is-dragging');
+        });
+        $(document).on('pointermove.videoPlaylistDrag', (e) => {
+            if (!dragOrigin) return;
+            offsetX = e.clientX - dragOrigin.x;
+            offsetY = e.clientY - dragOrigin.y;
+            dialog.style.transform = `translate(${offsetX}px, ${offsetY}px)`;
+        });
+        $(document).on('pointerup.videoPlaylistDrag pointercancel.videoPlaylistDrag', () => {
+            dragOrigin = null;
+            dialog.classList.remove('is-dragging');
+        });
+        modal.addEventListener('hidden.bs.modal', () => {
+            dragOrigin = null;
+            offsetX = 0;
+            offsetY = 0;
+            dialog.style.transform = '';
+            dialog.classList.remove('is-dragging');
         });
     }
 

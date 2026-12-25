@@ -83,11 +83,7 @@
 :is([data-theme="dark"], [data-theme="dark-2"]) .author-avatar-wrapper img,
 :is([data-theme="dark"], [data-theme="dark-2"]) .hero-avatar-img,
 :is([data-theme="dark"], [data-theme="dark-2"]) .author-search-item img {
-    filter:
-            brightness(0.78)
-            contrast(1.08)
-            saturate(0.01)
-            sepia(0.42);
+    filter: var(--sepia-photo-filter);
 }
 
 

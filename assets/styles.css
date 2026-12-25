@@ -94,6 +94,7 @@
     --highlight-bg: #f2ebd9;
     --quiz-hidden-bg: #ead8ad;
     --shadow-color: rgba(60, 45, 30, 0.06);
+    --sepia-photo-filter: brightness(0.78) contrast(1.08) saturate(0.01) sepia(0.42);
 
     --font-serif: 'Merriweather', Georgia, serif;
     --font-display: 'Playfair Display', Georgia, serif;
@@ -961,10 +962,22 @@ a.view-all {
     text-decoration: none;
 }
 
-/* Стилизация аватаров */
-.avatar-style {
-    filter: grayscale(100%) hue-rotate(-15deg) saturate(0.7) contrast(0.95);
-    opacity: 0.95;
+/* Стандартная сепия аватаров авторов и превью YouTube */
+.avatar-style,
+.link-yt-tooltip img,
+.video-playlist-thumb img {
+    filter: var(--sepia-photo-filter);
+}
+
+.link-yt-tooltip img,
+.video-playlist-thumb img {
+    transition: filter 0.25s ease;
+}
+
+.link-tooltip-container:hover .link-yt-tooltip img,
+.video-playlist-item:hover .video-playlist-thumb img,
+.video-playlist-item.active .video-playlist-thumb img {
+    filter: none;
 }
 
 .hero-avatar-img {
@@ -1288,19 +1301,65 @@ a.view-all {
     padding-bottom: 0.15rem;
 }
 
+.video-playlist-drag-area {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.modal-dialog.is-dragging .video-playlist-drag-area {
+    cursor: grabbing;
+}
+
+.video-playlist-drag-area .video-playlist-title-link,
+.video-playlist-drag-area .btn-close {
+    cursor: pointer;
+    user-select: auto;
+}
+
+.video-playlist-title-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-color);
+    text-underline-offset: 0.15em;
+}
+
+.video-playlist-title-link:hover,
+.video-playlist-title-link:focus-visible {
+    color: var(--accent-color);
+    text-decoration-color: currentColor;
+}
+
+.video-playlist-controls #videoPlaylistPrev,
+.video-playlist-controls #videoPlaylistNext {
+    flex: 0 0 auto;
+    min-width: 2.7rem;
+}
+
 .video-playlist-volume {
     opacity: 1;
     flex: 0 0 auto;
-    margin-left: auto;
+    margin-left: 0;
 }
 
 .video-playlist-mode {
-    flex: 0 0 135px;
-    width: 135px;
+    flex: 0 0 auto;
+}
+
+.video-playlist-mode .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.4rem;
 }
 
 .video-playlist-controls #videoPlaylistExternal {
     flex: 0 0 auto;
+    margin-left: auto;
     white-space: nowrap;
 }
 
@@ -1310,7 +1369,8 @@ a.view-all {
     gap: 0.35rem;
     max-height: min(65vh, 540px);
     overflow-y: auto;
-    padding-right: 0.2rem;
+    scrollbar-gutter: stable;
+    padding-right: 0.5rem;
 }
 
 .video-playlist-row {
@@ -1351,7 +1411,6 @@ a.view-all {
     border-color: var(--accent-color);
     background: var(--accent-color);
     color: var(--bg-card);
-    transform: rotate(-5deg);
 }
 
 .video-playlist-selection-input:focus-visible + .video-playlist-checkmark {
@@ -1365,16 +1424,42 @@ a.view-all {
 
 .video-playlist-item {
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
     flex: 1 1 auto;
     min-width: 0;
     width: 100%;
-    padding: 0.55rem 0.7rem;
+    padding: 0.4rem 0.6rem;
     border: 1px solid var(--border-color);
     border-radius: 0.5rem;
     background: var(--bg-main);
     color: var(--text-main);
     text-align: left;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.video-playlist-thumb {
+    display: block;
+    flex: 0 0 80px;
+    width: 80px;
+    height: 45px;
+    border-radius: 0.3rem;
+    overflow: hidden;
+    background: var(--highlight-bg);
+}
+
+.video-playlist-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.video-playlist-item-text {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 
 .video-playlist-item:hover,
@@ -1385,7 +1470,7 @@ a.view-all {
 
 .video-playlist-item:disabled {
     cursor: default;
-    opacity: 0.62;
+    opacity: 0.4;
 }
 
 .video-playlist-item-title {
@@ -2670,17 +2755,20 @@ a.view-all {
    ========================================================================== */
 
 .custom-scrollbar::-webkit-scrollbar,
-.author-posts-list::-webkit-scrollbar {
+.author-posts-list::-webkit-scrollbar,
+.video-playlist-queue::-webkit-scrollbar {
     width: 5px;
 }
 
 .custom-scrollbar::-webkit-scrollbar-track,
-.author-posts-list::-webkit-scrollbar-track {
+.author-posts-list::-webkit-scrollbar-track,
+.video-playlist-queue::-webkit-scrollbar-track {
     background: transparent;
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb,
-.author-posts-list::-webkit-scrollbar-thumb {
+.author-posts-list::-webkit-scrollbar-thumb,
+.video-playlist-queue::-webkit-scrollbar-thumb {
     background: var(--border-color);
     border-radius: 10px;
 }
