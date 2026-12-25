@@ -10,7 +10,7 @@
 /** Максимум сохранённых превью YouTube в localStorage (по ~6-10 КБ каждое). */
 const YT_THUMB_CACHE_LIMIT = 120;
 /** Версия формата кеша: при смене обрезки старые превью отбрасываются. */
-const YT_THUMB_CACHE_VERSION = 2;
+const YT_THUMB_CACHE_VERSION = 3;
 
 class PoemUI {
 
@@ -69,6 +69,7 @@ class PoemUI {
                     items.push({
                         key: `${author.id || authorName}|${post.id || post.title || ''}|${linkIndex}|${videoId}`,
                         videoId,
+                        linkUrl: link.url,
                         authorId: author.id || '',
                         postId: post.id || '',
                         authorName,
@@ -85,8 +86,9 @@ class PoemUI {
         this.closeYouTubePlayer();
         this.videoPlaylist = this.collectVideoPlaylist(authors);
         if (!this.videoPlaylist.length) return;
-        const requestedIndex = requestedVideoId
-            ? this.videoPlaylist.findIndex(item => item.videoId === requestedVideoId)
+        const preferredVideoId = requestedVideoId || this.loadLastYouTubeVideoId();
+        const requestedIndex = preferredVideoId
+            ? this.videoPlaylist.findIndex(item => item.videoId === preferredVideoId)
             : -1;
         if (requestedIndex >= 0 && !this.videoPlaylist[requestedIndex].selected) {
             this.videoPlaylist[requestedIndex].selected = true;
@@ -105,6 +107,26 @@ class PoemUI {
         this.videoPlaylistModal.show();
         if (this.videoPlaylistOrder.length) this.playVideoPlaylistItem();
         else document.getElementById('videoPlaylistNowPlaying').textContent = 'Отметьте видео, которые хотите воспроизводить';
+    }
+
+    /** Читает ID последнего запущенного видео YouTube. */
+    loadLastYouTubeVideoId() {
+        try {
+            const videoId = localStorage.getItem(STORAGE_KEYS.YT_LAST_VIDEO) || '';
+            return /^[\w-]{11}$/.test(videoId) ? videoId : '';
+        } catch {
+            return '';
+        }
+    }
+
+    /** Запоминает видео, запущенное в карточке или в общем плейлисте. */
+    rememberLastYouTubeVideo(videoId) {
+        if (!/^[\w-]{11}$/.test(videoId || '')) return;
+        try {
+            localStorage.setItem(STORAGE_KEYS.YT_LAST_VIDEO, videoId);
+        } catch {
+            // Недоступное хранилище не должно мешать воспроизведению.
+        }
     }
 
     /** Читает сохранённый режим воспроизведения плейлиста. */
@@ -191,6 +213,7 @@ class PoemUI {
         const item = this.videoPlaylist[itemIndex];
         if (!item) return;
         this.videoPlaylistEnded = false;
+        this.rememberLastYouTubeVideo(item.videoId);
 
         const wrap = document.getElementById('videoPlaylistFrameWrap');
         const iframe = document.createElement('iframe');
@@ -231,7 +254,7 @@ class PoemUI {
             + ' — '
             + `<button type="button" class="video-playlist-title-link" data-author-id="${escapeHtml(item.authorId)}" data-post-id="${escapeHtml(item.postId)}" title="Перейти к произведению">${escapeHtml(item.postTitle)}</button>`;
         document.getElementById('videoPlaylistExternal').href = `https://www.youtube.com/watch?v=${item.videoId}`;
-        this.renderVideoPlaylistItems();
+        this.updateVideoPlaylistActiveItem();
     }
 
     /** Автоматически повторяет видео или переходит к следующему после окончания. */
@@ -333,9 +356,10 @@ class PoemUI {
             const orderIndex = this.videoPlaylistOrder.indexOf(itemIndex);
             const selected = item.selected;
             const active = selected && orderIndex === this.videoPlaylistCursor;
-            const thumbUrl = this.getYouTubeThumbUrl(item.videoId);
+            const thumbUrl = this.getYouTubeThumbUrl(item.videoId, item.linkUrl);
+            const thumbFallbackUrl = this.getYouTubeFallbackThumbUrl(item.videoId, item.linkUrl);
             const thumb = this.youtubeThumbFailed.has(item.videoId) ? '' :
-                `<span class="video-playlist-thumb" data-yt-id="${escapeHtml(item.videoId)}" data-yt-thumb="${escapeHtml(thumbUrl)}"></span>`;
+                `<span class="video-playlist-thumb" data-yt-id="${escapeHtml(item.videoId)}" data-yt-thumb="${escapeHtml(thumbUrl)}" data-yt-thumb-fallback="${escapeHtml(thumbFallbackUrl)}"></span>`;
             return `<div class="video-playlist-row">
                 <label class="video-playlist-selection">
                     <input type="checkbox" class="video-playlist-selection-input" data-playlist-key="${escapeHtml(item.key)}"${selected ? ' checked' : ''} aria-label="Воспроизводить: ${escapeHtml(item.postTitle)}">
@@ -351,6 +375,18 @@ class PoemUI {
             </div>`;
         }).join('');
         this.observeVideoPlaylistThumbs(container);
+    }
+
+    /** Обновляет выделение текущего видео, не пересоздавая строки очереди. */
+    updateVideoPlaylistActiveItem() {
+        const container = document.getElementById('videoPlaylistItems');
+        if (!container) return;
+        container.querySelectorAll('.video-playlist-item').forEach(button => {
+            const isActive = Number(button.dataset.playlistIndex) === this.videoPlaylistCursor;
+            button.classList.toggle('active', isActive);
+            if (isActive) button.setAttribute('aria-current', 'true');
+            else button.removeAttribute('aria-current');
+        });
     }
 
     /** Запрашивает превью только для видимых строк очереди плейлиста. */
@@ -1008,7 +1044,9 @@ class PoemUI {
                 // кладём в data-атрибут, картинку подгружает
                 // loadYouTubeThumbnails() по наведению; без сети элемент
                 // тихо исчезает (см. onerror в ui.js).
-                const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-id="${ytId}" data-yt-thumb="${this.getYouTubeThumbUrl(ytId)}"></span>` : '';
+                const thumbUrl = ytId ? this.getYouTubeThumbUrl(ytId, l.url) : '';
+                const thumbFallbackUrl = ytId ? this.getYouTubeFallbackThumbUrl(ytId, l.url) : '';
+                const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-id="${ytId}" data-yt-thumb="${thumbUrl}" data-yt-thumb-fallback="${thumbFallbackUrl}"></span>` : '';
                 return `<div class="poem-link-item link-tooltip-container position-relative">
                  <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge"${ytId ? ` data-yt-id="${ytId}" aria-expanded="false"` : ''}>${icon} ${escapeHtml(l.title || displayUrl)}${ytId ? '' : ' ↗'}</a>
                  <button type="button" class="copy-poem-link-btn" data-url="${escapeHtml(l.url)}" title="Скопировать ссылку" aria-label="Скопировать ссылку">⧉</button>
@@ -1517,14 +1555,27 @@ class PoemUI {
     }
 
     /**
-     * Адрес превью видео YouTube.
+     * Адрес превью видео YouTube. Для Shorts используется вертикальный кадр.
      * Один и тот же URL используется в подсказках ссылок и в плейлисте,
      * поэтому браузер переиспользует уже загруженную картинку из кеша.
      * @param {string} videoId - 11-символьный ID видео.
      * @returns {string}
      */
-    getYouTubeThumbUrl(videoId) {
-        return `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+    getYouTubeThumbUrl(videoId, sourceUrl = '') {
+        let isShortsUrl = false;
+        try {
+            isShortsUrl = new URL(sourceUrl).pathname.startsWith('/shorts/');
+        } catch {
+            // Ссылка может отсутствовать; используем обычный формат превью.
+        }
+        return `https://i.ytimg.com/vi/${videoId}/${isShortsUrl ? 'oar2' : 'hqdefault'}.jpg`;
+    }
+
+    /** Стандартное горизонтальное превью на случай отсутствия вертикального Shorts. */
+    getYouTubeFallbackThumbUrl(videoId, sourceUrl = '') {
+        return this.getYouTubeThumbUrl(videoId, sourceUrl).includes('/oar2.jpg')
+            ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+            : '';
     }
 
     /** Закрывает активный встроенный плеер YouTube и отвязывает медиаконтроллер. */
@@ -1560,6 +1611,7 @@ class PoemUI {
 
         const videoId = link.dataset.ytId;
         if (!videoId || !/^[\w-]{11}$/.test(videoId)) return;
+        this.rememberLastYouTubeVideo(videoId);
 
         // Повторный клик по активной ссылке закрывает общий плеер.
         if (existingPlayer
@@ -1647,26 +1699,31 @@ class PoemUI {
         closeButton.setAttribute('aria-label', 'Закрыть плеер');
         closeButton.textContent = 'Свернуть';
         footer.appendChild(closeButton);
-        const externalLink = document.createElement('a');
-        externalLink.className = 'link-yt-open-external';
-        externalLink.href = link.href;
-        externalLink.target = '_blank';
-        externalLink.rel = 'noopener noreferrer';
-        externalLink.textContent = 'Открыть на YouTube ↗';
-        footer.appendChild(externalLink);
-
-        // Громкость справа от кнопок; самодельные кнопки воспроизведения
-        // не нужны — их заменяют медиаклавиши.
+        // Громкость остаётся слева от ссылки на YouTube, как в модалке плейлиста.
         const volumeControl = document.createElement('div');
         volumeControl.className = 'link-yt-volume-control';
         volumeControl.setAttribute('role', 'group');
         volumeControl.setAttribute('aria-label', 'Громкость плеера');
         // Разметка статическая, пользовательские данные в неё не подставляются.
         volumeControl.innerHTML = `
-            <button type="button" class="link-yt-volume-icon" data-yt-mute aria-label="Без звука">🔊</button>
+            <button type="button" class="link-yt-volume-icon" data-yt-mute aria-label="Без звука" data-muted="false">
+                <svg class="volume-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path class="volume-icon-speaker" d="M11 5 6 9H3v6h3l5 4V5Z" />
+                    <path class="volume-icon-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                    <path class="volume-icon-slash" d="m16 9 5 6m0-6-5 6" />
+                </svg>
+            </button>
             <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость">
             <span class="link-yt-volume-value" aria-live="polite"></span>`;
         footer.appendChild(volumeControl);
+
+        const externalLink = document.createElement('a');
+        externalLink.className = 'link-yt-open-external';
+        externalLink.href = link.href;
+        externalLink.target = '_blank';
+        externalLink.rel = 'noopener noreferrer';
+        externalLink.textContent = 'YouTube ↗';
+        footer.appendChild(externalLink);
         player.appendChild(footer);
 
         const rightHandle = document.createElement('div');
@@ -1706,7 +1763,7 @@ class PoemUI {
         const volumeValue = player.querySelector('.link-yt-volume-value');
         const silent = state.muted || state.volume === 0;
         if (volumeIcon) {
-            volumeIcon.textContent = silent ? '🔇' : '🔊';
+            volumeIcon.dataset.muted = String(silent);
             volumeIcon.setAttribute('aria-label', silent ? 'Включить звук' : 'Без звука');
         }
         if (volumeInput) volumeInput.value = state.volume;
@@ -1917,6 +1974,7 @@ class PoemUI {
     loadYouTubePreview(container) {
         if (!container || container.dataset.loaded || !container.isConnected) return;
         const src = container.dataset.ytThumb;
+        const fallbackSrc = container.dataset.ytThumbFallback || '';
         const videoId = container.dataset.ytId;
         if (!src || (videoId && this.youtubeThumbFailed.has(videoId))) {
             container.remove();
@@ -1938,20 +1996,36 @@ class PoemUI {
         // Уникальный query исключает повторное использование браузерного кеша,
         // сохранённого без CORS-заголовка: иначе canvas «загрязняется» и превью
         // не попадает в постоянный кеш, вызывая запрос при каждой перезагрузке.
-        const corsSrc = `${src}${src.includes('?') ? '&' : '?'}v=${YT_THUMB_CACHE_VERSION}`;
+        // Параметр v конфликтует с некоторыми видео на CDN YouTube и даёт 404.
+        const corsSrc = `${src}${src.includes('?') ? '&' : '?'}_cache=${YT_THUMB_CACHE_VERSION}`;
         img.crossOrigin = 'anonymous';
+        let usingFallback = false;
+        const useFallback = () => {
+            if (!fallbackSrc || usingFallback) return false;
+            usingFallback = true;
+            img.crossOrigin = 'anonymous';
+            img.src = `${fallbackSrc}${fallbackSrc.includes('?') ? '&' : '?'}_cache=${YT_THUMB_CACHE_VERSION}`;
+            return true;
+        };
         img.onload = () => {
+            // Для отсутствующего oar2 YouTube иногда отдаёт маленькую заглушку с HTTP 200.
+            if (!usingFallback && fallbackSrc && img.naturalWidth <= 120 && img.naturalHeight <= 90) {
+                useFallback();
+                return;
+            }
             if (videoId) this.cacheThumbnailFromImage(videoId, img);
         };
         img.onerror = () => {
+            if (useFallback()) return;
             // Если CORS не сработал, показываем картинку обычным образом
             // (через браузерный кеш), но без сохранения в наш кеш.
             if (img.crossOrigin) {
                 const fallback = document.createElement('img');
                 fallback.alt = 'Превью видео';
                 fallback.loading = 'lazy';
-                fallback.onerror = () => this.handleYouTubeThumbError(container, src, videoId);
-                fallback.src = src;
+                const plainSrc = fallbackSrc || src;
+                fallback.onerror = () => this.handleYouTubeThumbError(container, plainSrc, videoId);
+                fallback.src = plainSrc;
                 container.replaceChildren(fallback);
                 return;
             }

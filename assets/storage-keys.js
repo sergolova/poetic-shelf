@@ -103,6 +103,9 @@ const STORAGE_KEYS = {
     /** Громкость встроенного YouTube-плеера (0..100). */
     YT_VOLUME: 'ytPlayerVolume',
 
+    /** ID последнего запущенного YouTube-видео (карточка или общий плейлист). */
+    YT_LAST_VIDEO: 'ytLastVideoId',
+
     /** Ширина встроенного YouTube-плеера (px). */
     YT_PLAYER_WIDTH: 'ytPlayerWidth',
 

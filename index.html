@@ -40,7 +40,7 @@
 
         <div class="d-flex align-items-center gap-2">
             <button type="button" class="btn btn-vintage-outline btn-sm" id="videoPlaylistBtn">
-                <span aria-hidden="true">▶</span><span class="visually-hidden">Открыть плейлист видео</span>
+                <span aria-hidden="true" style="margin: 1px 3px 4px 5px">▶</span><span class="visually-hidden">Открыть плейлист видео</span>
             </button>
             <div class="bookmark-dropdown-wrapper position-relative">
                 <button type="button" class="btn btn-vintage-outline btn-sm js-toggle-bookmarks" title="Закладки">
@@ -707,11 +707,17 @@
                             <label class="btn btn-vintage-outline" for="videoPlaylistRandom" title="Случайно"><span class="monochrome-emoji">🎲</span></label>
                         </div>
                         <div class="link-yt-volume-control video-playlist-volume" role="group" aria-label="Громкость плеера">
-                            <button type="button" class="link-yt-volume-icon" aria-label="Без звука">🔊</button>
+                            <button type="button" class="link-yt-volume-icon" aria-label="Без звука" data-muted="false">
+                                <svg class="volume-icon-svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                                    <path class="volume-icon-speaker" d="M11 5 6 9H3v6h3l5 4V5Z" />
+                                    <path class="volume-icon-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />
+                                    <path class="volume-icon-slash" d="m16 9 5 6m0-6-5 6" />
+                                </svg>
+                            </button>
                             <input type="range" class="link-yt-volume" min="0" max="100" step="10" aria-label="Громкость">
                             <span class="link-yt-volume-value" aria-live="polite"></span>
                         </div>
-                        <a class="link-yt-open-external" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">Открыть на YouTube ↗</a>
+                        <a class="link-yt-open-external" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
                     </div>
                 </div>
                 <div class="video-playlist-queue custom-scrollbar" id="videoPlaylistItems" aria-label="Список видео"></div>

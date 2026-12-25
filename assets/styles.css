@@ -1222,7 +1222,7 @@ a.view-all {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    margin-left: auto;
+    margin-left: 0;
     opacity: 0.2;
     transition: opacity 0.2s ease;
 }
@@ -1234,13 +1234,46 @@ a.view-all {
 }
 
 .link-yt-volume-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
     padding: 0;
     border: 0;
     background: none;
     color: var(--text-muted);
-    font-size: 0.85rem;
-    line-height: 1;
     cursor: pointer;
+}
+
+.volume-icon-svg {
+    display: block;
+    width: 1.2rem;
+    height: 1.2rem;
+    overflow: visible;
+}
+
+.volume-icon-speaker {
+    fill: currentColor;
+}
+
+.volume-icon-waves,
+.volume-icon-slash {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-width: 1.8;
+}
+
+.volume-icon-slash {
+    display: none;
+}
+
+.link-yt-volume-icon[data-muted="true"] .volume-icon-waves {
+    display: none;
+}
+
+.link-yt-volume-icon[data-muted="true"] .volume-icon-slash {
+    display: block;
 }
 
 .link-yt-volume-icon:hover,
@@ -1271,6 +1304,8 @@ a.view-all {
 }
 
 .link-yt-open-external {
+    margin-left: auto;
+    margin-right: 20px;
     color: var(--accent-color);
     font-size: 0.75rem;
 }
