@@ -25,7 +25,12 @@
 
         <div class="d-flex align-items-center gap-2 flex-grow-1 flex-md-grow-0 header-search-box">
             <div class="input-group input-group-sm search-input-wrapper">
-                <span class="input-group-text border-0 bg-white trans">🔍</span>
+                <span class="input-group-text border-0 bg-white trans search-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="10.5" cy="10.5" r="5.5"/>
+                        <path d="M15.2 15.2 20 20"/>
+                    </svg>
+                </span>
                 <input type="search" id="searchInput" class="form-control border-0 shadow-none" placeholder="Поиск по авторам и строкам... (F)" title="Поиск по авторам и строкам (F)">
                 <button class="btn btn-clear-search border-0 bg-white d-none" id="clearSearchBtn" type="button" title="Очистить">✕</button>
             </div>
@@ -720,7 +725,19 @@
                         <a class="link-yt-open-external" id="videoPlaylistExternal" href="#" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
                     </div>
                 </div>
-                <div class="video-playlist-queue custom-scrollbar" id="videoPlaylistItems" aria-label="Список видео"></div>
+                <div class="video-playlist-queue-column">
+                    <div class="input-group input-group-sm search-input-wrapper video-playlist-search-wrapper" id="videoPlaylistSearchWrapper">
+                        <span class="input-group-text border-0 bg-white trans search-icon" aria-hidden="true">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="10.5" cy="10.5" r="5.5"/>
+                        <path d="M15.2 15.2 20 20"/>
+                    </svg>
+                </span>
+                        <input type="search" id="videoPlaylistSearchInput" class="form-control border-0 shadow-none" placeholder="Фильтр по автору и названию..." aria-label="Фильтр плейлиста по автору и названию">
+                        <button class="btn btn-clear-search border-0 bg-white d-none" id="videoPlaylistSearchClear" type="button" title="Очистить">✕</button>
+                    </div>
+                    <div class="video-playlist-queue custom-scrollbar" id="videoPlaylistItems" aria-label="Список видео"></div>
+                </div>
             </div>
         </div>
     </div>

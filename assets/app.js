@@ -1756,6 +1756,8 @@ class PoemApp {
         window.addEventListener('resize', () => this.updateSidebarHeight());
 
         $(document).on('keydown', (e) => {
+            // В модалке плейлиста Escape сначала снимает фильтр (обработчик ниже).
+            if ((e.key === 'Escape' || e.keyCode === 27) && this.ui.isVideoPlaylistOpen()) return;
             if ((e.key === 'Escape' || e.keyCode === 27) && $('.post-tag-form:not(.d-none)').length) {
                 e.preventDefault();
                 $('.post-tag-form').addClass('d-none');
@@ -1988,6 +1990,21 @@ class PoemApp {
         $(document).on('click', '.video-playlist-title-link', (e) => {
             const link = e.currentTarget;
             this.navigateToLibraryItem(link.dataset.authorId, link.dataset.postId || null);
+        });
+        $('#videoPlaylistSearchInput').on('input', (e) => {
+            this.ui.setVideoPlaylistFilter(e.currentTarget.value);
+        });
+        $('#videoPlaylistSearchClear').on('click', () => {
+            this.ui.resetVideoPlaylistFilter();
+            this.ui.renderVideoPlaylistItems();
+            $('#videoPlaylistSearchInput').trigger('focus');
+        });
+        $(document).on('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (this.ui.handleVideoPlaylistEscape()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+            }
         });
         this.bindVideoPlaylistDrag();
     }

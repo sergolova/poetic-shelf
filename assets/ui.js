@@ -30,7 +30,7 @@ class PoemUI {
         this.authorModal = new bootstrap.Modal(document.getElementById('authorModal'));
         this.postModal = new bootstrap.Modal(document.getElementById('postModal'));
 
-        this.videoPlaylistModal = new bootstrap.Modal(document.getElementById('videoPlaylistModal'));
+        this.videoPlaylistModal = new bootstrap.Modal(document.getElementById('videoPlaylistModal'), { keyboard: false });
         this.videoPlaylist = [];
         this.videoPlaylistOrder = [];
         this.videoPlaylistCursor = 0;
@@ -41,6 +41,8 @@ class PoemUI {
         this.videoPlaylistThumbObserver = null;
         /** Индексы уже воспроизведённых айтемов для кнопки «Назад». */
         this.videoPlaylistHistory = [];
+        /** Строка фильтра плейлиста (по автору и названию). */
+        this.videoPlaylistFilterQuery = '';
         /** Кеш превью YouTube в памяти (зеркало localStorage). */
         this.youtubeThumbCache = this.loadYouTubeThumbCache();
         /** ID видео, чьё превью уже не удалось загрузить (чтобы не дёргать сеть повторно). */
@@ -95,6 +97,7 @@ class PoemUI {
             this.videoPlaylistExcluded.delete(this.videoPlaylist[requestedIndex].key);
             this.saveExcludedVideoPlaylistItems();
         }
+        this.resetVideoPlaylistFilter();
         this.videoPlaylistOrder = this.getSelectedVideoPlaylistIndexes();
         this.videoPlaylistCursor = requestedIndex >= 0
             ? Math.max(0, this.videoPlaylistOrder.indexOf(requestedIndex))
@@ -127,6 +130,56 @@ class PoemUI {
         } catch {
             // Недоступное хранилище не должно мешать воспроизведению.
         }
+    }
+
+    /** Проверяет, соответствует ли элемент плейлиста текущему фильтру. */
+    isVideoPlaylistItemMatch(item) {
+        const q = (this.videoPlaylistFilterQuery || '').trim();
+        if (!q) return true;
+        const fuzzyReg = this._buildFuzzySearchRegExp(q);
+        if (!fuzzyReg) return true;
+        return fuzzyReg.test(item.authorName || '') || fuzzyReg.test(item.postTitle || '');
+    }
+
+    /** Сбрасывает фильтр плейлиста и состояние поля. */
+    resetVideoPlaylistFilter() {
+        this.videoPlaylistFilterQuery = '';
+        const input = document.getElementById('videoPlaylistSearchInput');
+        if (input) input.value = '';
+        this.updateVideoPlaylistFilterUi();
+    }
+
+    /** Применяет фильтр плейлиста (вызывается при вводе). */
+    setVideoPlaylistFilter(query) {
+        const normalized = typeof convertEngToRus === 'function' ? convertEngToRus(String(query || '')) : String(query || '');
+        this.videoPlaylistFilterQuery = normalized;
+        // Не перезаписываем поле при программной установке тем же значением.
+        const input = document.getElementById('videoPlaylistSearchInput');
+        if (input && input.value !== normalized && convertEngToRus(String(query || '')) !== String(query || '')) {
+            input.value = normalized;
+        }
+        this.updateVideoPlaylistFilterUi();
+        this.renderVideoPlaylistItems();
+    }
+
+    /** Обновляет подсветку поля и кнопку очистки фильтра плейлиста. */
+    updateVideoPlaylistFilterUi() {
+        const q = (this.videoPlaylistFilterQuery || '').trim();
+        document.getElementById('videoPlaylistSearchWrapper')?.classList.toggle('query-selection', Boolean(q));
+        document.getElementById('videoPlaylistSearchClear')?.classList.toggle('d-none', !q);
+    }
+
+    /** Обрабатывает Escape в модалке плейлиста: сначала сбрасывает фильтр. */
+    handleVideoPlaylistEscape() {
+        if (!this.isVideoPlaylistOpen()) return false;
+        if ((this.videoPlaylistFilterQuery || '').trim()) {
+            this.resetVideoPlaylistFilter();
+            this.renderVideoPlaylistItems();
+            $('#videoPlaylistSearchInput').trigger('focus');
+            return true;
+        }
+        this.videoPlaylistModal.hide();
+        return true;
     }
 
     /** Читает сохранённый режим воспроизведения плейлиста. */
@@ -352,7 +405,17 @@ class PoemUI {
     renderVideoPlaylistItems() {
         const container = document.getElementById('videoPlaylistItems');
         if (!container) return;
-        container.innerHTML = this.videoPlaylist.map((item, itemIndex) => {
+        const query = (this.videoPlaylistFilterQuery || '').trim();
+        const items = this.videoPlaylist
+            .map((item, itemIndex) => ({ item, itemIndex }))
+            .filter(({ item }) => this.isVideoPlaylistItemMatch(item));
+
+        if (!items.length) {
+            container.innerHTML = `<div class="p-3 text-muted small">Ничего не найдено</div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(({ item, itemIndex }) => {
             const orderIndex = this.videoPlaylistOrder.indexOf(itemIndex);
             const selected = item.selected;
             const active = selected && orderIndex === this.videoPlaylistCursor;
@@ -360,6 +423,8 @@ class PoemUI {
             const thumbFallbackUrl = this.getYouTubeFallbackThumbUrl(item.videoId, item.linkUrl);
             const thumb = this.youtubeThumbFailed.has(item.videoId) ? '' :
                 `<span class="video-playlist-thumb" data-yt-id="${escapeHtml(item.videoId)}" data-yt-thumb="${escapeHtml(thumbUrl)}" data-yt-thumb-fallback="${escapeHtml(thumbFallbackUrl)}"></span>`;
+            const titleHtml = query ? this.highlightText(escapeHtml(item.postTitle), query) : escapeHtml(item.postTitle);
+            const authorHtml = query ? this.highlightText(escapeHtml(item.authorName), query) : escapeHtml(item.authorName);
             return `<div class="video-playlist-row">
                 <label class="video-playlist-selection">
                     <input type="checkbox" class="video-playlist-selection-input" data-playlist-key="${escapeHtml(item.key)}"${selected ? ' checked' : ''} aria-label="Воспроизводить: ${escapeHtml(item.postTitle)}">
@@ -368,8 +433,8 @@ class PoemUI {
                 <button type="button" class="video-playlist-item${active ? ' active' : ''}" data-playlist-index="${orderIndex}"${selected ? '' : ' disabled'}${active ? ' aria-current="true"' : ''}>
                     ${thumb}
                     <span class="video-playlist-item-text">
-                        <span class="video-playlist-item-title">${escapeHtml(item.postTitle)}</span>
-                        <span class="video-playlist-item-author">${escapeHtml(item.authorName)}</span>
+                        <span class="video-playlist-item-title">${titleHtml}</span>
+                        <span class="video-playlist-item-author">${authorHtml}</span>
                     </span>
                 </button>
             </div>`;
@@ -620,7 +685,7 @@ class PoemUI {
 
         const q = searchQuery.toLowerCase().trim();
         $('.authors-sidebar').toggleClass('query-selection', Boolean(q || app.store.selectedPostTag));
-        $('.search-input-wrapper').toggleClass('query-selection', Boolean(q));
+        $('#searchInput').closest('.search-input-wrapper').toggleClass('query-selection', Boolean(q));
 
         if (authors.length === 0) {
             // Пустой результат поиска и пустая библиотека — разные подсказки.
