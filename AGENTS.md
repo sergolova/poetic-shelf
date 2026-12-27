@@ -99,18 +99,22 @@
 ## Стили
 
 - `assets/styles.css` — основные стили (~1230 строк). CSS-переменные для цветов и размеров. Классы `vintage-app`, `font-small/normal/large`, `cols-1/2/3/4`
-- `assets/theme-dark.css` — тёмная тема (~380 строк). Активируется через `data-theme="dark"` на `<body>`
+- `assets/theme-dark.css` — тёмная тема (~380 строк). Активируется через `data-theme="dark"` / `data-theme="dark-2"` на `<html>`
 
 ## Порядок подключения скриптов
 
 ```
-storage-keys.js → jquery → bootstrap → DuplicateDetector.js → LibraryErrorScanner.js → timebar.js → utilities.js → media-controls.js → store.js → ui.js → app.js → JSZip → FileSaver
+storage-keys.js → theme-init.js → jquery → bootstrap → DuplicateDetector.js → LibraryErrorScanner.js → timebar.js → utilities.js → media-controls.js → store.js → ui.js → app.js → JSZip → FileSaver
 ```
 
 Порядок важен: каждый следующий файл зависит от предыдущих. Первые три
 (`storage-keys.js`, `jquery`, `bootstrap`) нужны до всего остального —
 константы настроек читаются при загрузке, а jQuery требуется всем остальным
-модулям на этапе определения классов и вызовов.
+модулям на этапе определения классов и вызовов. `storage-keys.js` и
+`theme-init.js` подключены в `<head>` **до таблиц стилей**: `initThemeEarly()`
+ставит `data-theme` на `<html>` до первой отрисовки, поэтому при перезагрузке
+не мелькает светлая палитра. `resolveTheme()` из `theme-init.js` — общая с
+`updateTheme()` в `app.js` функция разрешения режима «Авто».
 
 ## Точка входа
 

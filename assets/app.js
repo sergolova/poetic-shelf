@@ -151,6 +151,8 @@ class PoemApp {
      * Основной метод инициализации приложения.
      */
     async init() {
+        // Тема применяется до ожидания загрузки библиотеки, чтобы не было вспышки светлой палитры.
+        this.updateTheme();
         await this.store.init();
 
         this.store.selectedPostId = localStorage.getItem(STORAGE_KEYS.SELECTED_POST) ?? null;
@@ -162,7 +164,6 @@ class PoemApp {
         // Старый хеш #author=...&post=... тоже поддерживается.
         this.applyUrlState();
 
-        this.updateTheme();
         this.initTooltips();
         this.applyFontSize();
         this.renderQuizLevelControl();
@@ -1277,21 +1278,20 @@ class PoemApp {
      * Инициализирует тему оформления (светлая/тёмная/авто) и обработчики переключения.
      */
     updateTheme() {
+        const $root = $(document.documentElement);
         const $themeIcon = $('#themeIcon');
         const $themeMenuItems = $('#themeMenu [data-theme-value]');
         const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
 
         const applyTheme = (theme) => {
-            const resolvedTheme = theme === THEME.AUTO
-                ? (mediaQuery.matches ? THEME.DARK_2 : THEME.LIGHT)
-                : theme;
+            const resolvedTheme = resolveTheme(theme);
             const isDark = resolvedTheme === THEME.DARK || resolvedTheme === THEME.DARK_2;
 
             if (isDark) {
-                $('body').attr('data-theme', resolvedTheme);
+                $root.attr('data-theme', resolvedTheme);
                 $themeIcon.text('☀️');
             } else {
-                $('body').removeAttr('data-theme');
+                $root.removeAttr('data-theme');
                 $themeIcon.text('🌙');
             }
 
@@ -1308,7 +1308,7 @@ class PoemApp {
 
         // Загружаем сохранённую тему или используем авто по умолчанию
         const saved = localStorage.getItem(STORAGE_KEYS.THEME) || THEME.AUTO;
-        setTheme(saved);
+        applyTheme(saved);
 
         // Обработчики пунктов меню
         $themeMenuItems.on('click', function () {

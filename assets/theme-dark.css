@@ -1,7 +1,7 @@
 /* ==========================================================================
    assets/theme-dark.css
    Альтернативная тёмная тема — «Ночная библиотека».
-   Общие стили активируются при наличии атрибута data-theme="dark" или data-theme="dark-2" на теге <body>.
+   Общие стили активируются при наличии атрибута data-theme="dark" или data-theme="dark-2" на теге <html>.
    ========================================================================== */
 
 /* ==========================================================================
@@ -429,6 +429,27 @@
 :is([data-theme="dark"], [data-theme="dark-2"]) .paper-bg-light {
     background-image: none;
 }
+
+
+
+/* Тиснёный рельеф для тёмных тем: тот же feDiffuseLighting, что в светлом
+   .paper-bg-parchment, но без засветления фона.
+   feDiffuseLighting всегда возвращает непрозрачный светлый пиксель, поэтому
+   один слой с opacity всегда делает фон светлее. Здесь результат освещения
+   разрезан по порогу 0.30 на два дополнительных слоя: выступы дают слабый
+   тёплый блик, впадины — тёмную тень. Средняя яркость остаётся равной фону.
+   Подкрутка: порог 0.30 в обеих матрицах (баланс свет/тень),
+   opacity 0.25 и 0.65 на <rect> (сила рельефа). */
+
+:is([data-theme="dark"], [data-theme="dark-2"]) .paper-bg-parchment,
+:is([data-theme="dark"], [data-theme="dark-2"]) .paper-bg-light {
+    background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cfilter id='darkEmbossHi'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.15' numOctaves='2' result='noise' stitchTiles='stitch'/%3E%3CfeDiffuseLighting in='noise' lighting-color='%236e6558' surfaceScale='0.6' result='light'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix in='light' type='matrix' values='0 0 0 0 0.72 0 0 0 0 0.66 0 0 0 0 0.56 0.6 0.3 0.1 0 -0.30'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23darkEmbossHi)' opacity='0.25'/%3E%3C/svg%3E"),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60' viewBox='0 0 60 60'%3E%3Cfilter id='darkEmbossLo'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.15' numOctaves='2' result='noise' stitchTiles='stitch'/%3E%3CfeDiffuseLighting in='noise' lighting-color='%236e6558' surfaceScale='0.6' result='light'%3E%3CfeDistantLight azimuth='45' elevation='60'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix in='light' type='matrix' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.6 -0.3 -0.1 0 0.30'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23darkEmbossLo)' opacity='0.65'/%3E%3C/svg%3E");
+}
+
+
+
 
 :is([data-theme="dark"], [data-theme="dark-2"]) .bookmarks-count-badge {
     color: #8e7b52;
