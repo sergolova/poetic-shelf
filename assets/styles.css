@@ -493,6 +493,17 @@ body.is-resizing {
     transform: scale(0.95);
 }
 
+.edit-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+    transition: transform 0.2s ease;
+}
+
+.edit-post-btn:hover .edit-icon {
+    transform: rotate(-8deg) scale(1.06);
+}
+
 
 /* ==========================================================================
    8. Сайдбар авторов / Authors Sidebar
@@ -1719,7 +1730,8 @@ a.view-all {
     justify-content: left;
 }
 
-.poem-card-header > .d-flex:last-child {
+.poem-card-header > .d-flex:last-child,
+.poem-header-controls {
     flex: 0 0 auto;
 }
 
@@ -2623,7 +2635,7 @@ a.view-all {
    кнопок не срезались (при overflow:hidden этот запас недоступен).
    Отрицательный margin-right компенсирует правый gap родительского flex-контейнера,
    чтобы свёрнутая панель не раздвигала шапку; левый gap остаётся отступом
-   между плашкой года и иконкой заучивания. */
+   между кнопкой заучивания и кнопкой редактирования. */
 .memorize-level-controls {
     max-width: 0;
     min-width: 0;
@@ -2649,6 +2661,27 @@ a.view-all {
 
 .memorize-level-controls .btn {
     font-size: 0.8rem;
+}
+
+/* Кнопки заучивания и редактирования в шапке карточки появляются,
+   только когда курсор на шапке (или внутри неё с клавиатуры).
+   Кнопка заучивания остаётся видимой, пока включён режим заучивания. */
+.poem-header-actions .memorize-mode-btn,
+.poem-header-actions .edit-post-btn {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.18s ease, visibility 0.18s ease;
+}
+
+.poem-card-header:hover .poem-header-actions .memorize-mode-btn,
+.poem-card-header:hover .poem-header-actions .edit-post-btn,
+.poem-card-header:focus-within .poem-header-actions .memorize-mode-btn,
+.poem-card-header:focus-within .poem-header-actions .edit-post-btn,
+.poem-header-actions .memorize-mode-btn.active {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
 }
 
 .memorize-rendered-lines {

@@ -675,6 +675,22 @@ class PoemUI {
         return `<span class="bookmarks-count-badge" title="Закладок: ${count}">${count}</span>`;
     }
 
+    /** Винтажная иконка редактирования: перовая ручка с росчерком чернил. */
+    renderEditIcon() {
+        return `<svg class="edit-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+            <g transform="rotate(42 16 16)">
+                <path d="M12.4 17.2V6.2a3.6 3.6 0 0 1 7.2 0v11z" fill="var(--highlight-bg)" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M19.6 5.4c1.7.2 2.5 1.3 2.5 3v5.1" stroke="var(--accent-color)" stroke-width="1.4" stroke-linecap="round"/>
+                <path d="M12.4 14.2h7.2M12.4 15.8h7.2" stroke="var(--accent-color)" stroke-width="1.2"/>
+                <path d="M12.9 17.2h6.2l.6 3.6c-1.2-.8-2.3-1.1-3.7-1.1s-2.5.3-3.7 1.1z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+                <path d="M12 20.8c1.2-.7 2.4-1 4-1s2.8.3 4 1l-4 8.7z" fill="var(--highlight-bg)" stroke="var(--accent-color)" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M16 29.5v-5.2" stroke="var(--accent-color)" stroke-width="1.2" stroke-linecap="round"/>
+                <circle cx="16" cy="23.2" r="1" fill="var(--accent-color)"/>
+            </g>
+            <path d="M2.5 28.4c3 1.8 6.2 1.7 9.2-.4" stroke="var(--accent-color)" stroke-width="1.3" stroke-linecap="round" opacity=".7"/>
+        </svg>`;
+    }
+
     /**
      * Возвращает произведения автора, отфильтрованные по выбранному тегу и поисковому запросу.
      * @param {Object} author
@@ -926,7 +942,7 @@ class PoemUI {
                   </a>
                 </h2>
                 <div>
-                  <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" id="editAuthorBtn" title="Редактировать">✏️</button>
+                  <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" id="editAuthorBtn" title="Редактировать" aria-label="Редактировать">${this.renderEditIcon()}</button>
                   <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" id="addPostBtn" title="Добавить произведение">
                     <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="16"></line><line x1="8" y1="12" x2="16" y2="12"></line>
@@ -1153,13 +1169,15 @@ class PoemUI {
               <h3 class="poem-title mb-0">${titleHtml}</h3>
               <div class="post-bookmark-wrapper">${bookmarkBtn}${tagControls}</div>
             </div>
-            <div class="d-flex align-items-center gap-2">
-              ${post.year ? `<span class="poem-year-tag">${post.year} г ${writtenYears ? `, ${writtenYears} ${yearsWord}` : ''}</span>` : ''}
-              <div class="btn-group btn-group-sm memorize-level-controls" role="group" aria-label="Уровень выучивания">
-                ${[1, 2, 3, 4, 5, 6].map(level => `<input type="radio" class="btn-check memorize-level-input" name="memorizeLevel-${escapeHtml(post.id)}" id="memorizeLevel-${escapeHtml(post.id)}-${level}" value="${level}"${level === 1 ? ' checked' : ''}><label class="btn btn-vintage-outline py-0 px-2" for="memorizeLevel-${escapeHtml(post.id)}-${level}" title="Уровень ${level}">${level}</label>`).join('')}
+            <div class="poem-header-controls d-flex align-items-center gap-2">
+              <div class="poem-header-actions d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-link text-muted p-0 memorize-mode-btn svg-button" data-post-id="${post.id}" title="Заучивание" aria-label="Заучивание">🧠</button>
+                <div class="btn-group btn-group-sm memorize-level-controls" role="group" aria-label="Уровень выучивания">
+                  ${[1, 2, 3, 4, 5, 6].map(level => `<input type="radio" class="btn-check memorize-level-input" name="memorizeLevel-${escapeHtml(post.id)}" id="memorizeLevel-${escapeHtml(post.id)}-${level}" value="${level}"${level === 1 ? ' checked' : ''}><label class="btn btn-vintage-outline py-0 px-2" for="memorizeLevel-${escapeHtml(post.id)}-${level}" title="Уровень ${level}">${level}</label>`).join('')}
+                </div>
+                <button class="btn btn-link text-muted p-0 edit-post-btn svg-button" data-post-id="${post.id}" title="Редактировать" aria-label="Редактировать">${this.renderEditIcon()}</button>
               </div>
-              <button type="button" class="btn btn-link text-muted p-0 memorize-mode-btn svg-button" data-post-id="${post.id}" title="Заучивание" aria-label="Заучивание">🧠</button>
-              <button class="btn btn-link text-muted p-0 ms-2 edit-post-btn svg-button" data-post-id="${post.id}" title="Редактировать">✏️</button>
+              ${post.year ? `<span class="poem-year-tag">${post.year} г ${writtenYears ? `, ${writtenYears} ${yearsWord}` : ''}</span>` : ''}
             </div>
           </div>
           ${bodyHtml}
