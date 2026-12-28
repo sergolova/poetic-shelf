@@ -17,7 +17,6 @@ const { getYouTubeVideoInfo } = require('./lib/youtube-titles');
 
 const PROJECT_ROOT = __dirname;
 const LIBRARY_PATH = libraryPaths(PROJECT_ROOT).library;
-const YT_TITLES_CACHE_PATH = path.join(PROJECT_ROOT, 'youtube_titles_cache.json');
 const HOST = 'localhost';
 const DISPLAY_HOST = 'localhost';
 const PORT = Number.parseInt(process.env.PORT || '3000', 10);
@@ -104,7 +103,7 @@ async function handleApi(request, response, pathname) {
     if (pathname === '/api/youtube-title' && request.method === 'GET') {
         const videoId = new URL(request.url, `http://${request.headers.host || DISPLAY_HOST}`)
             .searchParams.get('videoId');
-        const result = await getYouTubeVideoInfo(videoId, { cachePath: YT_TITLES_CACHE_PATH });
+        const result = await getYouTubeVideoInfo(videoId);
         if (result.error) {
             sendJson(response, result.status || 502, { error: result.error });
             return;

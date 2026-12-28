@@ -7,20 +7,13 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const { isValidVideoId, normalizeCacheEntry, getYouTubeVideoInfo } = require('../lib/youtube-titles');
+const { isValidVideoId, getYouTubeVideoInfo } = require('../lib/youtube-titles');
 const KEYS_PATH = path.join(__dirname, '..', 'assets', 'storage-keys.js');
 const UI_PATH = path.join(__dirname, '..', 'assets', 'ui.js');
-
-async function tempCachePath() {
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'poetic-shelf-yt-title-'));
-    return { dir, cachePath: path.join(dir, 'youtube_titles_cache.json') };
-}
 
 function oembedStub(title, author = '') {
     let calls = 0;
@@ -41,75 +34,27 @@ test('isValidVideoId пропускает только 11-символьные �
     assert.equal(isValidVideoId(null), false);
 });
 
-test('normalizeCacheEntry читает и старый строковый формат кеша', () => {
-    assert.deepEqual(normalizeCacheEntry('Анчар'), { title: 'Анчар', author: '' });
-    assert.deepEqual(normalizeCacheEntry({ title: 'Анчар', author: 'Hezerise' }), { title: 'Анчар', author: 'Hezerise' });
-    assert.deepEqual(normalizeCacheEntry(null), { title: '', author: '' });
+test('сервер возвращает название и канал, не сохраняя дисковый кеш', async () => {
+    const stub = oembedStub('Анчар', 'Hezerise');
+    const first = await getYouTubeVideoInfo('10uSoArsh8s', { fetchImpl: stub.fetchImpl });
+    const second = await getYouTubeVideoInfo('10uSoArsh8s', { fetchImpl: stub.fetchImpl });
+    assert.deepEqual(first, { title: 'Анчар', author: 'Hezerise' });
+    assert.deepEqual(second, { title: 'Анчар', author: 'Hezerise' });
+    assert.equal(stub.calls, 2, 'сервер не кеширует, повторно запрашивает oEmbed');
 });
 
-test('название и канал запрашиваются один раз и сохраняются в кеш без срока действия', async () => {
-    const { dir, cachePath } = await tempCachePath();
-    try {
-        const stub = oembedStub('Анчар', 'Hezerise');
-        const first = await getYouTubeVideoInfo('10uSoArsh8s', { cachePath, fetchImpl: stub.fetchImpl });
-        assert.deepEqual(first, { title: 'Анчар', author: 'Hezerise' });
-        assert.equal(stub.calls, 1);
-
-        const cached = JSON.parse(await fs.readFile(cachePath, 'utf8'));
-        assert.deepEqual(cached, { '10uSoArsh8s': { title: 'Анчар', author: 'Hezerise' } });
-
-        const second = await getYouTubeVideoInfo('10uSoArsh8s', { cachePath, fetchImpl: stub.fetchImpl });
-        assert.deepEqual(second, { title: 'Анчар', author: 'Hezerise', cached: true });
-        assert.equal(stub.calls, 1, 'повторный запрос не должен обращаться к YouTube');
-    } finally {
-        await fs.rm(dir, { recursive: true, force: true });
-    }
-});
-
-test('старый строковый кеш на сервере один раз обогащается именем канала', async () => {
-    const { dir, cachePath } = await tempCachePath();
-    try {
-        await fs.writeFile(cachePath, JSON.stringify({ '10uSoArsh8s': 'Анчар' }), 'utf8');
-        const stub = oembedStub('Анчар', 'Hezerise');
-        const first = await getYouTubeVideoInfo('10uSoArsh8s', { cachePath, fetchImpl: stub.fetchImpl });
-        assert.deepEqual(first, { title: 'Анчар', author: 'Hezerise' });
-        assert.equal(stub.calls, 1);
-        assert.deepEqual(JSON.parse(await fs.readFile(cachePath, 'utf8')), {
-            '10uSoArsh8s': { title: 'Анчар', author: 'Hezerise' }
-        });
-
-        const second = await getYouTubeVideoInfo('10uSoArsh8s', { cachePath, fetchImpl: stub.fetchImpl });
-        assert.deepEqual(second, { title: 'Анчар', author: 'Hezerise', cached: true });
-        assert.equal(stub.calls, 1);
-    } finally {
-        await fs.rm(dir, { recursive: true, force: true });
-    }
-});
-
-test('при недоступной сети возвращается 502 и кеш не портится', async () => {
-    const { dir, cachePath } = await tempCachePath();
-    try {
-        const result = await getYouTubeVideoInfo('10uSoArsh8s', {
-            cachePath,
-            fetchImpl: async () => { throw new Error('network offline'); }
-        });
-        assert.equal(result.status, 502);
-        await assert.rejects(fs.stat(cachePath), { code: 'ENOENT' });
-    } finally {
-        await fs.rm(dir, { recursive: true, force: true });
-    }
+test('при недоступной сети возвращается 502', async () => {
+    const result = await getYouTubeVideoInfo('10uSoArsh8s', {
+        fetchImpl: async () => { throw new Error('network offline'); }
+    });
+    assert.equal(result.status, 502);
 });
 
 test('некорректный videoId отклоняется без обращения к сети', async () => {
-    const { dir, cachePath } = await tempCachePath();
-    try {
-        const stub = oembedStub('Анчар', 'Hezerise');
-        const result = await getYouTubeVideoInfo('not-an-id', { cachePath, fetchImpl: stub.fetchImpl });
-        assert.equal(result.status, 400);
-        assert.equal(stub.calls, 0);
-    } finally {
-        await fs.rm(dir, { recursive: true, force: true });
-    }
+    const stub = oembedStub('Анчар', 'Hezerise');
+    const result = await getYouTubeVideoInfo('not-an-id', { fetchImpl: stub.fetchImpl });
+    assert.equal(result.status, 400);
+    assert.equal(stub.calls, 0);
 });
 
 function createClientEnv(initialCache = null) {
