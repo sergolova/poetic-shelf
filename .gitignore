@@ -14,6 +14,9 @@ poetic_shelf*.json.*.tmp
 # Логи MCP-сервера (могут содержать текст стихотворений)
 /mcp_server.log
 
+# Постоянный кеш названий YouTube-видео
+/youtube_titles_cache.json
+
 # Локальная конфигурация агентов: содержит абсолютные пути к этому
 # каталогу на конкретной машине. Образец — в mcp.example.json
 /opencode.json

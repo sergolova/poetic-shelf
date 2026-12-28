@@ -85,7 +85,7 @@ const STORAGE_KEYS = {
     /** Подзаголовок для EPUB. */
     EPUB_SUBTITLE: 'epubBookSubtitle',
 
-    /** Позиции прокрутки по стихотворениям: { postId: scrollY }. */
+    /** Позиции прокрутки по произведениям: { postId: scrollY }. */
     SCROLL_POSITIONS: 'poemScrollPositions',
 
     /** Индекс последнего показанного поэтического заголовка. */
@@ -119,7 +119,10 @@ const STORAGE_KEYS = {
     VIDEO_PLAYLIST_MODE: 'videoPlaylistMode',
 
     /** Кеш превью YouTube: { [videoId]: dataURL }. */
-    YT_THUMB_CACHE: 'ytThumbCache'
+    YT_THUMB_CACHE: 'ytThumbCache',
+
+    /** Кеш названий YouTube-видео и каналов: { [videoId]: { title, author } }. */
+    YT_TITLE_CACHE: 'ytTitleCache'
 };
 
 /** Допустимые значения THEME. */

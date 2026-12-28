@@ -45,6 +45,8 @@ class PoemUI {
         this.videoPlaylistFilterQuery = '';
         /** Кеш превью YouTube в памяти (зеркало localStorage). */
         this.youtubeThumbCache = this.loadYouTubeThumbCache();
+        /** Кеш названий YouTube-видео в памяти (зеркало localStorage). */
+        this.youtubeTitleCache = this.loadYouTubeTitleCache();
         /** ID видео, чьё превью уже не удалось загрузить (чтобы не дёргать сеть повторно). */
         this.youtubeThumbFailed = new Set();
         this.videoPlaylistExcluded = this.loadExcludedVideoPlaylistItems();
@@ -1133,8 +1135,9 @@ class PoemUI {
                 const thumbUrl = ytId ? this.getYouTubeThumbUrl(ytId, l.url) : '';
                 const thumbFallbackUrl = ytId ? this.getYouTubeFallbackThumbUrl(ytId, l.url) : '';
                 const thumb = ytId ? `<span class="link-yt-tooltip" data-yt-id="${ytId}" data-yt-thumb="${thumbUrl}" data-yt-thumb-fallback="${thumbFallbackUrl}"></span>` : '';
+                const linkLabel = (ytId ? this.getYouTubeTitleLabel(ytId) : '') || l.title || displayUrl;
                 return `<div class="poem-link-item link-tooltip-container position-relative">
-                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge"${ytId ? ` data-yt-id="${ytId}" aria-expanded="false"` : ''}>${icon} ${escapeHtml(l.title || displayUrl)}${ytId ? '' : ' ↗'}</a>
+                 <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer" class="poem-link-badge"${ytId ? ` data-yt-id="${ytId}" aria-expanded="false"` : ''}>${icon} ${escapeHtml(linkLabel)}${ytId ? '' : ' ↗'}</a>
                  <button type="button" class="copy-poem-link-btn" data-url="${escapeHtml(l.url)}" title="Скопировать ссылку" aria-label="Скопировать ссылку">⧉</button>
                  ${thumb}
                </div>`;
@@ -1958,6 +1961,98 @@ class PoemUI {
         const tooltipContainer = e.target.closest('.link-tooltip-container');
         const container = tooltipContainer ? tooltipContainer.querySelector('.link-yt-tooltip') : null;
         if (container) this.loadYouTubePreview(container);
+    }
+
+    /** Читает постоянный кеш названий YouTube-видео и каналов из localStorage. */
+    loadYouTubeTitleCache() {
+        try {
+            const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.YT_TITLE_CACHE) || 'null');
+            if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+            // Раньше кеш хранил просто строку title — приводим к новому формату.
+            const normalized = {};
+            for (const [id, entry] of Object.entries(value)) {
+                // Старый строковый кеш помечаем: при следующем клике дозапросим канал.
+                if (typeof entry === 'string') normalized[id] = { title: entry, author: '', legacy: true };
+                else if (entry && typeof entry === 'object') {
+                    normalized[id] = {
+                        title: typeof entry.title === 'string' ? entry.title : '',
+                        author: typeof entry.author === 'string' ? entry.author : ''
+                    };
+                }
+            }
+            return normalized;
+        } catch {
+            // Повреждённый JSON не мешает запросить данные заново.
+        }
+        return {};
+    }
+
+    /** Возвращает закэшированные данные видео { title, author } или пустой объект. */
+    getYouTubeVideoInfo(videoId) {
+        return this.youtubeTitleCache[videoId] || { title: '', author: '' };
+    }
+
+    /** Собирает подпись плашки: «Канал: Название», а без канала — просто название. */
+    formatYouTubeTitleLabel(info) {
+        const title = String(info?.title || '').trim();
+        const author = String(info?.author || '').trim();
+        if (!title) return '';
+        return author && author.toLowerCase() !== title.toLowerCase() ? `${author}: ${title}` : title;
+    }
+
+    /** Возвращает готовую подпись для ссылки из кеша или пустую строку. */
+    getYouTubeTitleLabel(videoId) {
+        return this.formatYouTubeTitleLabel(this.getYouTubeVideoInfo(videoId));
+    }
+
+    /** Сохраняет название и канал в постоянный кеш (без срока действия). */
+    saveYouTubeVideoInfo(videoId, title, author = '') {
+        if (!videoId || typeof title !== 'string' || !title.trim()) return;
+        this.youtubeTitleCache[videoId] = { title: title.trim(), author: String(author || '').trim() };
+        try {
+            localStorage.setItem(STORAGE_KEYS.YT_TITLE_CACHE, JSON.stringify(this.youtubeTitleCache));
+        } catch {
+            console.warn('[YouTubeTitle] Не удалось сохранить кеш названий в localStorage');
+        }
+    }
+
+    /**
+     * После клика по ссылке получает название видео и имя канала через локальный
+     * прокси и заменяет текст ссылки (бывший URL) на «Канал: Название».
+     * Сетевой запрос выполняется только здесь и только по действию пользователя.
+     * @param {HTMLAnchorElement} anchor
+     */
+    async fetchYouTubeTitle(anchor) {
+        const videoId = anchor?.dataset?.ytId;
+        if (!videoId) return;
+
+        const applyInfo = info => {
+            const label = this.formatYouTubeTitleLabel(info);
+            if (!label) return;
+            this.saveYouTubeVideoInfo(videoId, info.title, info.author);
+            const prefix = anchor.textContent.startsWith('▶️') ? '▶️ ' : '';
+            anchor.textContent = prefix + label;
+            anchor.title = label;
+        };
+
+        const cached = this.getYouTubeVideoInfo(videoId);
+        if (cached.title && !cached.legacy) {
+            applyInfo(cached);
+            return;
+        }
+
+        try {
+            const response = await fetch(`/api/youtube-title?videoId=${encodeURIComponent(videoId)}`);
+            if (!response.ok) {
+                if (cached.title) applyInfo(cached);
+                return;
+            }
+            const data = await response.json();
+            applyInfo(data?.title ? data : cached);
+        } catch {
+            // Запасной режим без локального сервера: остаётся прежняя подпись.
+            if (cached.title) applyInfo(cached);
+        }
     }
 
     /** Читает сохранённый кеш превью из localStorage. */

@@ -160,7 +160,7 @@ class PoemApp {
 
         // Состояние из GET-параметров (?q=&tag=&author=&post=&yt=) приоритетнее
         // сохранённого в localStorage: так можно отправить другому человеку
-        // адрес поиска, фильтра, стихотворения или открытого видео.
+        // адрес поиска, фильтра, произведения или открытого видео.
         // Старый хеш #author=...&post=... тоже поддерживается.
         this.applyUrlState();
 
@@ -210,7 +210,9 @@ class PoemApp {
         $(document).on('mouseenter focusin', '.link-tooltip-container', (e) => this.ui.loadYouTubeThumbnails(e));
         $(document).on('click', '.poem-link-badge[data-yt-id], .link-yt-player-close', (e) => {
             e.preventDefault();
-            this.ui.toggleYouTubePlayer(e.currentTarget);
+            const link = e.currentTarget;
+            if (link.dataset.ytId) this.ui.fetchYouTubeTitle(link);
+            this.ui.toggleYouTubePlayer(link);
             this.updateUrlState();
         });
 
@@ -423,7 +425,7 @@ class PoemApp {
         this.applyColumns();
         this.initPoemLineBreakMarkers();
 
-        // Инициализация навигации между стихотворениями
+        // Инициализация навигации между произведениями
         this.initPoemNav();
 
         // Хеш URL держим в синхроне с текущим просмотром
@@ -546,7 +548,7 @@ class PoemApp {
         if (nextUrl === currentUrl) return;
 
         // replaceState, а не присваивание location.search/hash: иначе каждое
-        // открытие стихотворения создавало бы запись в истории браузера.
+        // открытие произведения создавало бы запись в истории браузера.
         try {
             window.history.replaceState(null, '', nextUrl);
         } catch (error) {
@@ -632,7 +634,7 @@ class PoemApp {
     }
 
     /**
-     * Возвращает прокрутку туда, где пользователь остановился в этом стихотворении.
+     * Возвращает прокрутку туда, где пользователь остановился в этом произведении.
      */
     restoreScrollPosition() {
         const postId = this.store.selectedPostId;
@@ -645,7 +647,7 @@ class PoemApp {
     }
 
     /**
-     * Запоминает позицию прокрутки открытого стихотворения (с задержкой).
+     * Запоминает позицию прокрутки открытого произведения (с задержкой).
      */
     initScrollPositionTracking() {
         let saveTimeout = null;
@@ -660,7 +662,7 @@ class PoemApp {
     }
 
     /**
-     * Сохраняет позицию прокрутки стихотворения в localStorage.
+     * Сохраняет позицию прокрутки произведения в localStorage.
      * @param {string} postId
      * @param {number} top
      */
@@ -679,7 +681,7 @@ class PoemApp {
     }
 
     /**
-     * Читает сохранённую позицию прокрутки стихотворения.
+     * Читает сохранённую позицию прокрутки произведения.
      * @param {string} postId
      * @returns {number} 0, если позиция не найдена или данные повреждены.
      */
@@ -694,7 +696,7 @@ class PoemApp {
     }
 
     /**
-     * Инициализация навигации между стихотворениями текущего автора.
+     * Инициализация навигации между произведениями текущего автора.
      * Добавляет обработчики кнопок Предыдущее/Следующее.
      */
     initPoemNav() {
@@ -793,7 +795,7 @@ class PoemApp {
     }
 
     /**
-     * Список стихотворений текущего автора в том же порядке, что и на экране.
+     * Список произведений текущего автора в том же порядке, что и на экране.
      * _sortPostsDefault мутирует массив на месте, поэтому возвращаем копию.
      * @returns {Array}
      */
@@ -807,7 +809,7 @@ class PoemApp {
     }
 
     /**
-     * Индекс открытого стихотворения в отсортированном списке автора.
+     * Индекс открытого произведения в отсортированном списке автора.
      * @returns {number|null} null, если пост не открыт или не найден.
      */
     getCurrentPostIndex() {
@@ -819,7 +821,7 @@ class PoemApp {
     }
 
     /**
-     * Переключение стихотворения на prev/next внутри текущего автора.
+     * Переключение произведения на prev/next внутри текущего автора.
      * @param {number} direction -1 для предыдущего, 1 для следующего
      * @returns {boolean} true, если переход состоялся (нужно, чтобы
      *   горячая клавиша не блокировала прокрутку страницы впустую).
