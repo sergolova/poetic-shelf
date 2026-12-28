@@ -61,7 +61,7 @@ class PoemUI {
     collectVideoPlaylist(authors) {
         const items = [];
         [...(authors || [])].sort(sortAZ).forEach(author => {
-            const authorName = `${author.lastName || ''} ${author.firstName || ''} ${author.surName || ''}`.trim();
+            const authorName = `${author.lastName || ''} ${author.firstName || ''}`.trim();
             [...(author.posts || [])]
                 .sort((a, b) => (a.year || 0) - (b.year || 0)
                     || (a.title || '').toLowerCase().localeCompare((b.title || '').toLowerCase(), 'ru'))
@@ -248,7 +248,7 @@ class PoemUI {
             this.pushVideoPlaylistHistory(currentIndex);
             this.videoPlaylistCursor = Math.min(this.videoPlaylistCursor, Math.max(0, this.videoPlaylistOrder.length - 1));
         }
-        this.renderVideoPlaylistItems();
+        this.updateVideoPlaylistActiveItem();
         if (!this.videoPlaylistOrder.length) {
             this.videoPlaylistEnded = true;
             this.mediaController?.detach();
@@ -430,7 +430,7 @@ class PoemUI {
                     <input type="checkbox" class="video-playlist-selection-input" data-playlist-key="${escapeHtml(item.key)}"${selected ? ' checked' : ''} aria-label="Воспроизводить: ${escapeHtml(item.postTitle)}">
                     <span class="video-playlist-checkmark" aria-hidden="true">✓</span>
                 </label>
-                <button type="button" class="video-playlist-item${active ? ' active' : ''}" data-playlist-index="${orderIndex}"${selected ? '' : ' disabled'}${active ? ' aria-current="true"' : ''}>
+                <button type="button" class="video-playlist-item${active ? ' active' : ''}" data-playlist-item-index="${itemIndex}" data-playlist-index="${orderIndex}"${selected ? '' : ' disabled'}${active ? ' aria-current="true"' : ''}>
                     ${thumb}
                     <span class="video-playlist-item-text">
                         <span class="video-playlist-item-title">${titleHtml}</span>
@@ -447,7 +447,14 @@ class PoemUI {
         const container = document.getElementById('videoPlaylistItems');
         if (!container) return;
         container.querySelectorAll('.video-playlist-item').forEach(button => {
-            const isActive = Number(button.dataset.playlistIndex) === this.videoPlaylistCursor;
+            const itemIndex = Number(button.dataset.playlistItemIndex);
+            const item = this.videoPlaylist[itemIndex];
+            const orderIndex = itemIndex >= 0 ? this.videoPlaylistOrder.indexOf(itemIndex) : -1;
+            const isSelected = Boolean(item?.selected);
+            const isActive = isSelected && orderIndex === this.videoPlaylistCursor;
+
+            button.dataset.playlistIndex = String(orderIndex);
+            button.disabled = !isSelected;
             button.classList.toggle('active', isActive);
             if (isActive) button.setAttribute('aria-current', 'true');
             else button.removeAttribute('aria-current');
@@ -667,6 +674,37 @@ class PoemUI {
     }
 
     /**
+     * Возвращает произведения автора, отфильтрованные по выбранному тегу и поисковому запросу.
+     * @param {Object} author
+     * @param {string} q - Поисковый запрос в нижнем регистре.
+     * @returns {Array<Object>}
+     */
+    getFilteredAuthorPosts(author, q = '') {
+        let posts = author.posts || [];
+        if (app.store.selectedPostTag) {
+            posts = posts.filter(p => app.store.matchesSelectedPostTag(p));
+        }
+        if (q) {
+            posts = posts.filter(p => isPostMatch(p, q));
+        }
+        return posts;
+    }
+
+    /**
+     * Готовит данные авторов для сайдбара: найденные произведения и счётчик для бейджа.
+     * @param {Array<Object>} authors
+     * @param {string} q - Поисковый запрос в нижнем регистре.
+     * @returns {Array<{author: Object, authorPosts: Array<Object>, postsCount: number}>}
+     */
+    getSidebarAuthorItems(authors, q = '') {
+        return authors.map(author => {
+            const authorPosts = this.getFilteredAuthorPosts(author, q);
+            this._sortPostsDefault(authorPosts);
+            return { author, authorPosts, postsCount: authorPosts.length };
+        });
+    }
+
+    /**
      * Отрисовывает список авторов в левом сайдбаре.
      * @param {Array}  authors
      * @param {string} selectedId
@@ -676,14 +714,18 @@ class PoemUI {
     renderAuthorsList(authors, selectedId, selectedPostId = null, searchQuery = '') {
         this.updatePostTagFilter();
         this.$authorsList.empty();
+
+        const q = searchQuery.toLowerCase().trim();
+
+        // Счётчики в шапке сайдбара должны совпадать с бейджами авторов:
+        // при поиске считаем найденные произведения, а не все произведения найденных авторов.
+        const authorItems = this.getSidebarAuthorItems(authors, q);
+        const totalPosts = authorItems.reduce((sum, item) => sum + item.postsCount, 0);
         this.$authorsCount.text(authors.length);
         $('#authorsCountWord').text(this.getAuthorWord(authors.length));
-
-        const totalPosts = authors.reduce((sum, a) => sum + (a.posts?.length || 0), 0);
         $('#postsCount').text(totalPosts);
         $('#postsCountWord').text(this.getPostWord(totalPosts));
 
-        const q = searchQuery.toLowerCase().trim();
         $('.authors-sidebar').toggleClass('query-selection', Boolean(q || app.store.selectedPostTag));
         $('#searchInput').closest('.search-input-wrapper').toggleClass('query-selection', Boolean(q));
 
@@ -707,23 +749,9 @@ class PoemUI {
             return;
         }
 
-        authors.forEach(author => {
+        authorItems.forEach(({ author, authorPosts, postsCount }) => {
             const isActive = author.id === selectedId;
             const avatar = author.photo || this.getInitialsAvatar(`${author.firstName} ${author.lastName}`);
-            const isMatchedAuthor = q && isAuthorMatch(author, q);
-
-            let authorPosts = author.posts || [];
-            if (app.store.selectedPostTag) {
-                authorPosts = authorPosts.filter(p => app.store.matchesSelectedPostTag(p));
-            }
-            if (q && authorPosts.length > 0) {
-                authorPosts = authorPosts.filter(p => isPostMatch(p, q));
-            }
-            this._sortPostsDefault(authorPosts);
-
-            const postsCount = (isMatchedAuthor && authorPosts.length === 0 && !app.store.selectedPostTag)
-                ? author.posts.length
-                : authorPosts.length;
 
             // Счётчик закладок считаем по всем произведениям автора,
             // а не по отфильтрованным поиском, — иначе бейдж «моргает» при вводе запроса.
@@ -816,15 +844,8 @@ class PoemUI {
 
         const avatar = author.photo || this.getInitialsAvatar(`${author.firstName} ${author.lastName}`);
         const q = searchQuery.toLowerCase().trim();
-        let posts = author.posts || [];
+        const posts = this.getFilteredAuthorPosts(author, q);
         const allPostsCount = author.posts?.length || 0;
-
-        if (q) {
-            posts = posts.filter(p => isPostMatch(p, q));
-        }
-        if (app.store.selectedPostTag) {
-            posts = posts.filter(p => app.store.matchesSelectedPostTag(p));
-        }
 
         let searchPositions = 0;
         let searchCards = 0;
@@ -839,10 +860,10 @@ class PoemUI {
                 }
                 return count;
             };
-            const authorMatches = countOccurrences(`${author.lastName || ''} ${author.firstName || ''} ${author.surName || ''}`);
-            searchPositions += authorMatches;
-            if (authorMatches) searchCards++;
 
+            // В итоговых числах поиска показываем только совпадения в произведениях.
+            // Совпадение в ФИО автора уже видно по подсветке имени и не должно
+            // завышать «найдено ... в ...».
             for (const post of posts) {
                 const poemMatches = countOccurrences(post.title) + countOccurrences(post.contentHtml || post.content);
                 const extraMatches = countOccurrences(post.epigraph) + countOccurrences(post.note);

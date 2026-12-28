@@ -1334,7 +1334,7 @@ a.view-all {
 .video-playlist-layout {
     display: grid;
     grid-template-columns: minmax(0, 1.65fr) minmax(230px, 0.9fr);
-    gap: 1.25rem;
+    gap: 0.5rem;
     height: 100%;
     min-height: 0;
     align-items: stretch;
@@ -1469,17 +1469,29 @@ a.view-all {
 }
 
 .video-playlist-row {
+    position: relative;
     display: flex;
     align-items: stretch;
-    gap: 0.45rem;
 }
 
 .video-playlist-selection {
-    position: relative;
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    right: 0.6rem;
     display: grid;
-    flex: 0 0 1.3rem;
+    width: 1.3rem;
+    height: 1.3rem;
     place-items: center;
     cursor: pointer;
+    opacity: 0;
+    transform: translateY(-50%);
+    transition: opacity 0.15s ease;
+}
+
+.video-playlist-row:hover .video-playlist-selection,
+.video-playlist-row:focus-within .video-playlist-selection {
+    opacity: 1;
 }
 
 .video-playlist-selection-input {
@@ -1524,7 +1536,7 @@ a.view-all {
     flex: 1 1 auto;
     min-width: 0;
     width: 100%;
-    padding: 0.1rem 0.6rem;
+    padding: 0.1rem 2.4rem 0.1rem 0.6rem;
     border: 1px solid var(--bg-card);
     /*border: none;*/
     border-radius: 0.5rem;
