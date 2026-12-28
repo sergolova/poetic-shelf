@@ -157,7 +157,6 @@ test('после клика по ссылке подпись становитс�
     await ui.fetchYouTubeTitle(anchor);
     assert.deepEqual([...fetchCalls], [`/api/youtube-title?videoId=${videoId}`]);
     assert.equal(anchor.textContent, '▶️ Hezerise: Анчар');
-    assert.equal(anchor.title, 'Hezerise: Анчар');
     assert.deepEqual(JSON.parse(storage.get('ytTitleCache')), {
         [videoId]: { title: 'Анчар', author: 'Hezerise' }
     });

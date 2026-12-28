@@ -1676,6 +1676,11 @@ class PoemUI {
         this.mediaController?.detach();
         oldBlock?.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
             .forEach((el) => el.setAttribute('aria-expanded', 'false'));
+        // Возвращаем подсказки, скрытые на время работы плеера.
+        oldBlock?.querySelectorAll('.link-yt-tooltip[data-player-hidden]').forEach((el) => {
+            delete el.dataset.playerHidden;
+            el.style.removeProperty('display');
+        });
     }
 
     /**
@@ -1715,7 +1720,13 @@ class PoemUI {
         document.querySelectorAll('.poem-link-badge[data-yt-id][aria-expanded="true"]')
             .forEach((el) => el.setAttribute('aria-expanded', 'false'));
 
-        linkItem.querySelector('.link-yt-tooltip')?.remove();
+        // Не удаляем подсказку, а временно прячем: после закрытия плеера
+        // превью появится снова без повторной загрузки картинки.
+        const tooltip = linkItem.querySelector('.link-yt-tooltip');
+        if (tooltip) {
+            tooltip.dataset.playerHidden = '1';
+            tooltip.style.display = 'none';
+        }
         const player = document.createElement('div');
         player.className = 'link-yt-player';
         player.dataset.videoId = videoId;
@@ -2032,7 +2043,6 @@ class PoemUI {
             this.saveYouTubeVideoInfo(videoId, info.title, info.author);
             const prefix = anchor.textContent.startsWith('▶️') ? '▶️ ' : '';
             anchor.textContent = prefix + label;
-            anchor.title = label;
         };
 
         const cached = this.getYouTubeVideoInfo(videoId);
