@@ -1132,7 +1132,6 @@ class PoemUI {
         const linksHtml = (post.links?.length > 0)
             ? `<div class="poem-links pt-2 border-top mt-3">
          <div class="poem-links-row d-flex align-items-center gap-2 flex-wrap">
-           <small class="text-muted fw-bold"></small>
            ${post.links.map(l => {
                 const ytId = this.getYouTubeId(l.url);
                 const icon = ytId ? '▶️' : '🔗';
