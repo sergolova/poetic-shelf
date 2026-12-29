@@ -2866,6 +2866,12 @@ class PoemApp {
      * События данных: экспорт JSON, экспорт EPUB, импорт JSON.
      */
     bindDataEvents() {
+        // Вложенное меню тем требует autoClose="outside" у кнопки-бутерброда,
+        // поэтому закрываем меню сами при выборе обычного пункта.
+        $('#mainMenu').on('click', '.dropdown-item:not([data-bs-toggle="dropdown"])', () => {
+            bootstrap.Dropdown.getOrCreateInstance(document.getElementById('mainMenuToggle')).hide();
+        });
+
         $('#exportBtn').on('click', () => {
             this.openLibraryTransferOptions('export');
         });

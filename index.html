@@ -101,17 +101,21 @@
                     <li><button class="dropdown-item" type="button" id="oneLineQuizBtn">Стихи сами себя не вспомнят</button></li>
                 </ul>
             </div>
-            <!-- Выпадающее меню: Данные / Действия -->
+            <!-- Кнопка-бутерброд: меню данных, действий и темы -->
             <div class="dropdown">
-                <button class="btn btn-vintage-outline btn-sm dropdown-toggle d-flex align-items-center gap-1 position-relative" type="button" id="dataActionsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
-                    <span class="monochrome-emoji">⚙️</span>&nbsp;Данные
+                <button class="btn btn-vintage-outline btn-sm hamburger-btn position-relative" type="button" id="mainMenuToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Меню" title="Меню">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
                     <svg id="fileSavingIndicator" class="file-saving-indicator d-none" xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" title="Сохранение в файл проекта">
                         <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"></path>
                         <path d="M17 21v-8H7v8"></path>
                         <path d="M7 3v5h8"></path>
                     </svg>
                 </button>
-                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" aria-labelledby="dataActionsDropdown" style="font-size: 0.85rem;">
+                <ul class="dropdown-menu dropdown-menu-end shadow-sm border-0" id="mainMenu" aria-labelledby="mainMenuToggle" style="font-size: 0.85rem;">
                     <li><span class="dropdown-item-text small storage-status-warning" id="libraryStorageStatus" role="status" aria-live="polite">Проверка хранилища…</span></li>
                     <li id="serverSetupHelpItem" class="d-none"><a class="dropdown-item small text-wrap py-1" href="#serverSetupModal" data-bs-toggle="modal" aria-controls="serverSetupModal">Как хранить библиотеку в файле проекта</a></li>
                     <li><hr class="dropdown-divider my-1"></li>
@@ -158,20 +162,22 @@
                             <span>Очистить хранилище</span>
                         </button>
                     </li>
+                    <li><hr class="dropdown-divider my-1"></li>
+                    <li class="dropstart">
+                        <button class="dropdown-item dropdown-toggle d-flex align-items-center gap-2 py-2" type="button" id="themeToggleBtn" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span id="themeIcon">🌙</span>
+                            <span>Тема</span>
+                        </button>
+                        <ul class="dropdown-menu" id="themeMenu">
+                            <li><button class="dropdown-item" type="button" data-theme-value="light">☀️ Светлая</button></li>
+                            <li><button class="dropdown-item" type="button" data-theme-value="dark">🌙 Тёмная</button></li>
+                            <li><button class="dropdown-item" type="button" data-theme-value="dark-2">🌘 Тёмная 2</button></li>
+                            <li><button class="dropdown-item" type="button" data-theme-value="auto">💻 Авто</button></li>
+                        </ul>
+                    </li>
                 </ul>
             </div>
             <input type="file" id="importFileInput" accept=".json" class="d-none">
-            <div class="dropdown">
-                <button class="btn btn-vintage-outline btn-sm dropdown-toggle" id="themeToggleBtn" title="Тема оформления" data-bs-toggle="dropdown" aria-expanded="false">
-                    <span id="themeIcon">🌙</span>
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end" id="themeMenu">
-                    <li><button class="dropdown-item" type="button" data-theme-value="light">☀️ Светлая</button></li>
-                    <li><button class="dropdown-item" type="button" data-theme-value="dark">🌙 Тёмная</button></li>
-                    <li><button class="dropdown-item" type="button" data-theme-value="dark-2">🌘 Тёмная 2</button></li>
-                    <li><button class="dropdown-item" type="button" data-theme-value="auto">💻 Авто</button></li>
-                </ul>
-            </div>
         </div>
     </div>
 </header>

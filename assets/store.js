@@ -470,9 +470,9 @@ class PoemStore {
     /** Показывает риск несохранения и напоминание о резервном экспорте. */
     updateExportWarningStatus() {
         const count = this.getUnsavedChangesCount();
-        const $dataButton = $('#dataActionsDropdown');
+        const $menuButton = $('#mainMenuToggle');
         const $saveBadge = $('#unsavedChangesBadge');
-        let $dataBadge = $dataButton.find('.unsaved-badge');
+        let $dataBadge = $menuButton.find('.unsaved-badge');
 
         if (count <= 0) {
             $dataBadge.remove();
@@ -500,7 +500,7 @@ class PoemStore {
         $saveBadge.addClass('d-none').removeAttr('title').text('');
         if (!$dataBadge.length) {
             $dataBadge = $('<span class="unsaved-badge badge rounded-pill bg-danger position-absolute top-0 start-100 translate-middle"></span>');
-            $dataButton.append($dataBadge);
+            $menuButton.append($dataBadge);
         }
         $dataBadge.text(count > 99 ? '99+' : String(count)).attr('title', badgeTitle);
     }

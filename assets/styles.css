@@ -370,6 +370,15 @@ body.is-resizing {
     color: var(--accent-color);
 }
 
+/* Кнопка-бутерброд */
+.hamburger-btn {
+    gap: 0;
+}
+
+.hamburger-btn svg {
+    display: block;
+}
+
 /* Индикатор несохраненных данных */
 .unsaved-badge {
     font-size: 0.6em;
