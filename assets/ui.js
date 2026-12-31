@@ -799,7 +799,7 @@ class PoemUI {
 
             this.$authorsList.append(`
         <div class="author-card-wrapper">
-          <span class="list-group-item list-group-item-action author-card ${isActive ? 'active' : ''} d-flex align-items-center gap-3 py-3 border-bottom" data-id="${author.id}">
+          <span class="list-group-item list-group-item-action author-card ${isActive ? 'active' : ''} d-flex align-items-center gap-3 py-3" data-id="${author.id}">
             <div class="author-avatar-wrapper">
               <img src="${avatar}" class="author-avatar-img avatar-style" alt="${escapeHtml(author.lastName)}">
             </div>
@@ -958,7 +958,7 @@ class PoemUI {
                   <button class="poem-nav-arrow poem-nav-prev" type="button" title="Предыдущее стихотворение (←)" aria-label="Предыдущее стихотворение" ${allPostsCount <= 1 ? 'disabled' : ''}> &lt;&lt; </button>
                   <button class="poem-nav-arrow poem-nav-next" type="button" title="Следующее стихотворение (→)" aria-label="Следующее стихотворение" ${allPostsCount <= 1 ? 'disabled' : ''}> &gt;&gt; </button>
                 </span>
-                <span>${q ? `(найдено ${searchPositions} в ${searchCards})` : ''}</span>
+                <span>${q ? `(найдено ${searchPositions} в ${searchCards})` : (app.store.selectedPostTag ? `(найдено ${posts.length})` : '')}</span>
               </div>
             </div>
           </div>

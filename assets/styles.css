@@ -674,7 +674,10 @@ body.fullscreen-mode .main-content {
 /* Карточка автора */
 .author-card {
     background-color: transparent;
-    border-color: var(--border-color) !important;
+    /* Боковые границы задаёт рамка сайдбара, иначе они удваиваются до 2 px */
+    border: 0 !important;
+    border-top: 1px solid var(--border-color) !important;
+    border-bottom: 1px solid var(--border-color) !important;
     transition: background-color 0.15s ease;
     cursor: pointer;
 }
@@ -685,8 +688,12 @@ body.fullscreen-mode .main-content {
 
 .author-card.active {
     background-color: var(--highlight-bg) !important;
-    border-left: 4px solid var(--accent-color) !important;
     color: var(--text-main);
+}
+
+/* Возвращаем акцент активного автора, перекрывая border-color из theme-dark.css */
+#authorsList .author-card.active {
+    border-left: 4px solid var(--accent-color) !important;
 }
 
 .author-avatar-img {
@@ -759,12 +766,10 @@ body.fullscreen-mode .main-content {
    9. Выпадающие списки произведений / Sidebar Nested Poems Lists
    ========================================================================== */
 
-.author-card-wrapper {
-    border-bottom: 1px solid var(--border-color);
-}
-
-.author-card-wrapper:last-child {
-    border-bottom: none;
+/* Границы соседних плашек и раскрытого списка произведений сливаются в 1 px */
+.author-card-wrapper + .author-card-wrapper .author-card,
+.author-card-wrapper > .author-posts-list {
+    margin-top: -1px;
 }
 
 .author-posts-list {

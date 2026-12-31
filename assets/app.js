@@ -2871,6 +2871,10 @@ class PoemApp {
         $('#mainMenu').on('click', '.dropdown-item:not([data-bs-toggle="dropdown"])', () => {
             bootstrap.Dropdown.getOrCreateInstance(document.getElementById('mainMenuToggle')).hide();
         });
+        $(window).on('blur', () => {
+            bootstrap.Dropdown.getInstance(document.getElementById('themeToggleBtn'))?.hide();
+            bootstrap.Dropdown.getInstance(document.getElementById('mainMenuToggle'))?.hide();
+        });
 
         $('#exportBtn').on('click', () => {
             this.openLibraryTransferOptions('export');
