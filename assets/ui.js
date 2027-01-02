@@ -49,6 +49,8 @@ class PoemUI {
         this.youtubeTitleCache = this.loadYouTubeTitleCache();
         /** ID видео, чьё превью уже не удалось загрузить (чтобы не дёргать сеть повторно). */
         this.youtubeThumbFailed = new Set();
+        /** ID видео, для которых уже делался запрос названия в плейлисте. */
+        this.youtubeTitleRequested = new Set();
         this.videoPlaylistExcluded = this.loadExcludedVideoPlaylistItems();
         document.getElementById('videoPlaylistModal').addEventListener('hidden.bs.modal', () => this.closeVideoPlaylist());
 
@@ -140,7 +142,14 @@ class PoemUI {
         if (!q) return true;
         const fuzzyReg = this._buildFuzzySearchRegExp(q);
         if (!fuzzyReg) return true;
-        return fuzzyReg.test(item.authorName || '') || fuzzyReg.test(item.postTitle || '');
+        // RegExp с флагом g хранит lastIndex между вызовами — сбрасываем перед каждым тестом.
+        const matches = value => {
+            fuzzyReg.lastIndex = 0;
+            return fuzzyReg.test(value || '');
+        };
+        const ytInfo = this.getYouTubeVideoInfo(item.videoId);
+        return matches(item.authorName) || matches(item.postTitle)
+            || matches(ytInfo.author) || matches(ytInfo.title);
     }
 
     /** Сбрасывает фильтр плейлиста и состояние поля. */
@@ -308,8 +317,57 @@ class PoemUI {
             `<button type="button" class="video-playlist-title-link" data-author-id="${escapeHtml(item.authorId)}" title="Перейти к автору">${escapeHtml(item.authorName)}</button>`
             + ' — '
             + `<button type="button" class="video-playlist-title-link" data-author-id="${escapeHtml(item.authorId)}" data-post-id="${escapeHtml(item.postId)}" title="Перейти к произведению">${escapeHtml(item.postTitle)}</button>`;
-        document.getElementById('videoPlaylistExternal').href = `https://www.youtube.com/watch?v=${item.videoId}`;
+        const externalLink = document.getElementById('videoPlaylistExternal');
+        externalLink.href = `https://www.youtube.com/watch?v=${item.videoId}`;
+        this.updateVideoPlaylistYouTubeLabel(item);
         this.updateVideoPlaylistActiveItem();
+        this.scrollVideoPlaylistActiveItemIntoView();
+        return this.refreshVideoPlaylistYouTubeInfo(item);
+    }
+
+    /** Обновляет подпись YouTube в хедере и title ссылки на внешний ролик. */
+    updateVideoPlaylistYouTubeLabel(item) {
+        const ytLabel = this.getYouTubeTitleLabel(item.videoId);
+        const header = document.getElementById('videoPlaylistNowPlaying');
+        const existing = header.querySelector('.video-playlist-yt-label');
+        if (ytLabel) {
+            if (existing) existing.textContent = ytLabel;
+            else header.insertAdjacentHTML('beforeend', `<span class="video-playlist-yt-label">${escapeHtml(ytLabel)}</span>`);
+        } else {
+            existing?.remove();
+        }
+        const externalLink = document.getElementById('videoPlaylistExternal');
+        if (ytLabel) externalLink.title = ytLabel;
+        else externalLink.removeAttribute('title');
+    }
+
+    /** Дозапрашивает канал и название видео при воспроизведении, если их нет в кеше. */
+    async refreshVideoPlaylistYouTubeInfo(item) {
+        const cached = this.getYouTubeVideoInfo(item?.videoId);
+        if (!item?.videoId || (cached.title && !cached.legacy)) return;
+        if (this.youtubeTitleRequested.has(item.videoId)) return;
+        this.youtubeTitleRequested.add(item.videoId);
+        const info = await this.loadYouTubeVideoInfo(item.videoId);
+        if (!this.videoPlaylistActive || this.getCurrentVideoPlaylistId() !== item.videoId) return;
+        if (!this.formatYouTubeTitleLabel(info)) return;
+        this.updateVideoPlaylistYouTubeLabel(item);
+        // Фильтр мог искать по каналу или названию видео — обновляем видимые строки.
+        if ((this.videoPlaylistFilterQuery || '').trim()) {
+            this.renderVideoPlaylistItems();
+            this.scrollVideoPlaylistActiveItemIntoView();
+        }
+    }
+
+    /** Прокручивает очередь так, чтобы текущий ролик оказался по центру. */
+    scrollVideoPlaylistActiveItemIntoView() {
+        const container = document.getElementById('videoPlaylistItems');
+        const active = container?.querySelector('.video-playlist-item.active');
+        if (!container || !active || typeof active.getBoundingClientRect !== 'function') return;
+        const containerRect = container.getBoundingClientRect();
+        const itemRect = active.getBoundingClientRect();
+        const top = container.scrollTop + (itemRect.top - containerRect.top)
+            - (container.clientHeight - itemRect.height) / 2;
+        container.scrollTo?.({ top: Math.max(0, top), behavior: 'smooth' });
     }
 
     /** Автоматически повторяет видео или переходит к следующему после окончания. */
@@ -371,17 +429,28 @@ class PoemUI {
         this.playVideoPlaylistItem();
     }
 
+    /**
+     * Возвращает позиции в очереди (индексы в videoPlaylistOrder),
+     * доступные для перехода с учётом активного фильтра.
+     */
+    getVideoPlaylistFilteredCursors() {
+        return this.videoPlaylistOrder
+            .map((itemIndex, cursor) => ({ itemIndex, cursor }))
+            .filter(({ itemIndex }) => this.isVideoPlaylistItemMatch(this.videoPlaylist[itemIndex]))
+            .map(({ cursor }) => cursor);
+    }
+
     nextVideoPlaylistItem() {
-        if (!this.videoPlaylistOrder.length) return;
+        const cursors = this.getVideoPlaylistFilteredCursors();
+        if (!cursors.length) return;
         let nextCursor = null;
-        if (this.videoPlaylistCursor + 1 >= this.videoPlaylistOrder.length) {
-            if (this.videoPlaylistMode === 'random') {
-                nextCursor = this.getRandomNextVideoPlaylistCursor();
-            }
+        if (this.videoPlaylistMode === VIDEO_PLAYLIST_MODES.RANDOM) {
+            nextCursor = this.getRandomNextVideoPlaylistCursor(cursors);
         } else {
-            nextCursor = this.videoPlaylistMode === 'random'
-                ? this.getRandomNextVideoPlaylistCursor()
-                : this.videoPlaylistCursor + 1;
+            const currentPosition = cursors.indexOf(this.videoPlaylistCursor);
+            // Если текущий ролик не попадает под фильтр, начинаем с первого подходящего.
+            if (currentPosition < 0) nextCursor = cursors[0];
+            else if (currentPosition + 1 < cursors.length) nextCursor = cursors[currentPosition + 1];
         }
         if (nextCursor === null || nextCursor === this.videoPlaylistCursor) return;
         this.pushVideoPlaylistHistory();
@@ -389,9 +458,11 @@ class PoemUI {
         this.playVideoPlaylistItem();
     }
 
-    getRandomNextVideoPlaylistCursor() {
-        if (this.videoPlaylistOrder.length <= 1) return 0;
-        const choices = this.videoPlaylistOrder.map((_, index) => index).filter(index => index !== this.videoPlaylistCursor);
+    /** Выбирает случайную позицию среди доступных с учётом фильтра роликов. */
+    getRandomNextVideoPlaylistCursor(cursors = this.getVideoPlaylistFilteredCursors()) {
+        if (!cursors.length) return null;
+        const choices = cursors.filter(cursor => cursor !== this.videoPlaylistCursor);
+        if (!choices.length) return this.videoPlaylistCursor;
         return choices[Math.floor(Math.random() * choices.length)];
     }
 
@@ -2045,41 +2116,40 @@ class PoemUI {
     }
 
     /**
+     * Возвращает название и канал видео из кеша, а при их отсутствии запрашивает
+     * через локальный прокси. Сетевой запрос возможен только по действию пользователя.
+     * @param {string} videoId
+     * @returns {Promise<{title: string, author: string}>}
+     */
+    async loadYouTubeVideoInfo(videoId) {
+        const cached = this.getYouTubeVideoInfo(videoId);
+        if (!videoId || (cached.title && !cached.legacy)) return cached;
+        try {
+            const response = await fetch(`/api/youtube-title?videoId=${encodeURIComponent(videoId)}`);
+            if (!response.ok) return cached;
+            const data = await response.json();
+            if (!data?.title) return cached;
+            this.saveYouTubeVideoInfo(videoId, data.title, data.author || '');
+            return this.getYouTubeVideoInfo(videoId);
+        } catch {
+            // Запасной режим без локального сервера: остаётся прежняя подпись.
+            return cached;
+        }
+    }
+
+    /**
      * После клика по ссылке получает название видео и имя канала через локальный
      * прокси и заменяет текст ссылки (бывший URL) на «Канал: Название».
-     * Сетевой запрос выполняется только здесь и только по действию пользователя.
      * @param {HTMLAnchorElement} anchor
      */
     async fetchYouTubeTitle(anchor) {
         const videoId = anchor?.dataset?.ytId;
         if (!videoId) return;
-
-        const applyInfo = info => {
-            const label = this.formatYouTubeTitleLabel(info);
-            if (!label) return;
-            this.saveYouTubeVideoInfo(videoId, info.title, info.author);
-            const prefix = anchor.textContent.startsWith('▶️') ? '▶️ ' : '';
-            anchor.textContent = prefix + label;
-        };
-
-        const cached = this.getYouTubeVideoInfo(videoId);
-        if (cached.title && !cached.legacy) {
-            applyInfo(cached);
-            return;
-        }
-
-        try {
-            const response = await fetch(`/api/youtube-title?videoId=${encodeURIComponent(videoId)}`);
-            if (!response.ok) {
-                if (cached.title) applyInfo(cached);
-                return;
-            }
-            const data = await response.json();
-            applyInfo(data?.title ? data : cached);
-        } catch {
-            // Запасной режим без локального сервера: остаётся прежняя подпись.
-            if (cached.title) applyInfo(cached);
-        }
+        const info = await this.loadYouTubeVideoInfo(videoId);
+        const label = this.formatYouTubeTitleLabel(info);
+        if (!label) return;
+        const prefix = anchor.textContent.startsWith('▶️') ? '▶️ ' : '';
+        anchor.textContent = prefix + label;
     }
 
     /** Читает сохранённый кеш превью из localStorage. */
